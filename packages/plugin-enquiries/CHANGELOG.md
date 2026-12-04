@@ -1,5 +1,12 @@
 # @kitcms/plugin-enquiries
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [eb5b03b]
+  - @kitcms/core@0.1.4
+
 ## 0.1.3
 
 ### Patch Changes
