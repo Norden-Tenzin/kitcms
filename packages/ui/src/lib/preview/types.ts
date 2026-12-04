@@ -26,9 +26,13 @@
 // The edit view shows the preview pane when the collection/global has a preview, or when any
 // `blocks` field of the document has a block with a preview (a default preview then renders the
 // blocks in order, using each block's component, and a labelled placeholder for the others).
-// Previews render in the admin DOM inside `.kitcms-preview` (no iframe), with a desktop/mobile
-// width toggle (100% / 390px). Site CSS that previews need must be imported by the preview
-// components themselves and should be scoped (Svelte component styles are).
+// Previews render inside `.kitcms-preview`, in an iframe whose viewport is 1280px (desktop) or 390px
+// (mobile), scaled down to fit the pane, so the site's own `@media` queries apply; a full-screen
+// toggle shows it at full size. The components still run in the admin page (the rendered element is
+// moved into the iframe, and the page's stylesheets are mirrored there), so they read the live form
+// state directly. Site CSS that previews need must be imported by the preview components themselves
+// and should be scoped (Svelte component styles are). Clicks inside the preview don't reach Svelte
+// event handlers: previews are for looking at.
 
 import type { Component } from 'svelte';
 import type { CollectionSlug, GlobalSlug, RegisteredConfig } from '@kitcms/core';

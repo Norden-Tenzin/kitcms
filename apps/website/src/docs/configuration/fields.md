@@ -18,7 +18,7 @@ A field's name is its key in the `fields` record. Builders compute the field's T
 |---|---|
 | `label` | Admin label. Default: the field name in sentence case. |
 | `required` | The value must be present and non-empty. Required fields are non-null on read. |
-| `defaultValue` | Used on create when the input omits the field. A function is called once per create. |
+| `defaultValue` | Used on create when the input omits the field. A function is called once per create. A plain value is also what the field starts with in a new array or blocks row in the admin. |
 | `validate` | Custom validation. Runs on the server only. Return `true` (or nothing) when valid, or an error message. |
 | `access` | Field-level rules `{ read, create, update }`. Booleans only. A denied read removes the field from the result. A denied write keeps the old value. |
 | `hooks` | Field hooks: `beforeValidate`, `beforeChange`, `afterChange`, `afterRead`. See [Hooks](../access/hooks.md). |

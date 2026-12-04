@@ -428,7 +428,8 @@ describe('toClientConfig', () => {
 		const s = pages.fields[3]!;
 		if (s.type !== 'blocks') throw new Error('type');
 		expect(s.blocks[0]!.admin).toEqual({});
-		expect('defaultValue' in s.blocks[0]!.fields[0]!).toBe(false);
+		// A plain default goes to the browser (new rows start with it); a function default never does (`title`).
+		expect(s.blocks[0]!.fields[0]!.defaultValue).toBe('q');
 		const g = pages.fields[2]!;
 		if (g.type !== 'group') throw new Error('type');
 		expect('validate' in g.fields[0]!).toBe(false);

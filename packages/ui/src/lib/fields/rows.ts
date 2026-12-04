@@ -7,8 +7,12 @@ export function newId(): string {
 	return globalThis.crypto.randomUUID();
 }
 
-/** The empty value for a field in a new row. Containers initialise themselves, so they get an empty shell. */
+/**
+ * The value a field starts with in a new row: its default when the config gives a plain one (a function default
+ * runs on the server instead), else empty. Containers initialise themselves, so they get an empty shell.
+ */
 export function emptyValue(field: ClientField): unknown {
+	if ('defaultValue' in field && field.defaultValue !== undefined) return structuredClone(field.defaultValue);
 	switch (field.type) {
 		case 'checkbox':
 			return false;

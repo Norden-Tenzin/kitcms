@@ -8,6 +8,8 @@
 	import FieldShell from './FieldShell.svelte';
 	import RenderFields from './RenderFields.svelte';
 	import RowCard from './RowCard.svelte';
+	import RowsToolbar from './RowsToolbar.svelte';
+	import Icon from '../Icon.svelte';
 	import { RowDrag } from './rowDrag.svelte';
 	import { cloneRow, emptyRow, moveItem, rowSummary, type Row } from './rows';
 	import type { FieldProps } from './types';
@@ -29,7 +31,15 @@
 	let addButton: HTMLButtonElement | undefined = $state();
 
 	const rowKey = (row: Row, i: number) => (typeof row.id === 'string' && row.id ? row.id : `#${i}`);
-	const hasError = (i: number) => Object.keys(ctx.errors).some((k) => k.startsWith(`${path}.${i}.`));
+	const hasError = (i: number) =>
+		Object.keys(ctx.errors).some((k) => k.startsWith(`${path}.${i}.`));
+	const allCollapsed = $derived(
+		rows.length > 0 && rows.every((row, index) => collapsed[rowKey(row, index)] === true),
+	);
+
+	function setAllCollapsed(state: boolean) {
+		collapsed = Object.fromEntries(rows.map((row, index) => [rowKey(row, index), state]));
+	}
 
 	async function focusRow(id: string) {
 		await tick();
@@ -64,13 +74,14 @@
 <FieldShell {field} {path} as="fieldset">
 	<div class="kc-rows" bind:this={root}>
 		<input type="hidden" name={FORM.marker(path)} value="1" disabled={readOnly} />
-		{#if field.minRows !== undefined || field.maxRows !== undefined}
-			<p class="kc-muted kc-rows__hint">
-				{rows.length}
-				{rows.length === 1 ? 'row' : 'rows'}{#if field.minRows !== undefined}, min {field.minRows}{/if}{#if field.maxRows !== undefined},
-					max {field.maxRows}{/if}
-			</p>
-		{/if}
+		<RowsToolbar
+			count={rows.length}
+			noun={['row', 'rows']}
+			minRows={field.minRows}
+			maxRows={field.maxRows}
+			{allCollapsed}
+			onsetall={setAllCollapsed}
+		/>
 		{#each rows as row, i (rowKey(row, i))}
 			{@const rowPath = `${path}.${i}`}
 			{@const summary = rowSummary(field.fields, row)}
@@ -106,12 +117,8 @@
 		{/each}
 		{#if !readOnly}
 			<div>
-				<button
-					type="button"
-					class="kc-btn"
-					bind:this={addButton}
-					disabled={full}
-					onclick={add}>Add {label}</button
+				<button type="button" class="kc-btn" bind:this={addButton} disabled={full} onclick={add}
+					><Icon name="plus" />Add {label}</button
 				>
 			</div>
 		{/if}
@@ -126,9 +133,5 @@
 		padding: 0;
 		margin: 0;
 		min-width: 0;
-	}
-	.kc-rows__hint {
-		margin: 0;
-		font-size: 0.8125rem;
 	}
 </style>

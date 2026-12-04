@@ -15,11 +15,19 @@
 	} from '@kitcms/core/client';
 	import { setFormContext } from '../form/context';
 	import RenderFields from '../fields/RenderFields.svelte';
-	import { adminHref, collectionHref, docHref, globalVersionsHref, refHref, versionsHref } from '../links';
+	import {
+		adminHref,
+		collectionHref,
+		docHref,
+		globalVersionsHref,
+		refHref,
+		versionsHref,
+	} from '../links';
 	import { autosaveInterval, formatCell, hasDrafts } from '../format';
 	import type { AdminClientConfig, DocPreviewProps, LazyComponent } from '../preview/types';
 	import { collectBlocks } from '../preview/blocks';
 	import PreviewPane from '../preview/PreviewPane.svelte';
+	import { fitToViewport } from '../fitToViewport';
 	import LazyPreview from '../preview/LazyPreview.svelte';
 	import BlocksPreview from '../preview/BlocksPreview.svelte';
 
@@ -67,12 +75,18 @@
 
 	// ----- drafts (§13.4) -------------------------------------------------------------------------
 	const drafts = untrack(() => hasDrafts(collection));
-	const status = $derived(data.route.view === 'create' ? undefined : (data as AdminDataOf<'edit'>).status);
+	const status = $derived(
+		data.route.view === 'create' ? undefined : (data as AdminDataOf<'edit'>).status,
+	);
 	const versionCount = $derived(
 		data.route.view === 'create' ? undefined : (data as AdminDataOf<'edit'>).versionCount,
 	);
 	const statusLabel = $derived(
-		status === 'published' ? 'Published' : status === 'changed' ? 'Published, with draft changes' : 'Draft',
+		status === 'published'
+			? 'Published'
+			: status === 'changed'
+				? 'Published, with draft changes'
+				: 'Draft',
 	);
 	// Autosave: only on documents that exist (create has no id yet), never read-only.
 	const interval = untrack(() => autosaveInterval(collection));
@@ -116,7 +130,9 @@
 
 	let password = $state('');
 	// Auth create: email a set-password invite instead (Decision 42), when the server says email works.
-	const canInvite = $derived(data.route.view === 'create' && (data as AdminDataOf<'create'>).canInvite === true);
+	const canInvite = $derived(
+		data.route.view === 'create' && (data as AdminDataOf<'create'>).canInvite === true,
+	);
 	let invite = $state(false);
 
 	// ----- autosave ---------------------------------------------------------------------------------
@@ -148,7 +164,11 @@
 			const body = new FormData(formEl);
 			body.set(FORM.draft, '1');
 			body.set(FORM.autosave, '1');
-			const res = await fetch('?/save', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+			const res = await fetch('?/save', {
+				method: 'POST',
+				body,
+				headers: { 'x-sveltekit-action': 'true' },
+			});
 			const result = deserialize(await res.text());
 			if (result.type === 'success') {
 				lastSnap = snap;
@@ -167,13 +187,15 @@
 	// A collection/global preview wins; otherwise a default preview renders the blocks in order when
 	// at least one block in the current form state has a registered preview.
 	const docPreview = untrack(() =>
-		(mode === 'global' && collection.globalSlug
-			? (admin?.previews?.globals as Record<string, LazyComponent<DocPreviewProps> | undefined> | undefined)?.[
-					collection.globalSlug
-				]
-			: (admin?.previews?.collections as Record<string, LazyComponent<DocPreviewProps> | undefined> | undefined)?.[
-					collection.slug
-				]),
+		mode === 'global' && collection.globalSlug
+			? (
+					admin?.previews?.globals as
+						Record<string, LazyComponent<DocPreviewProps> | undefined> | undefined
+				)?.[collection.globalSlug]
+			: (
+					admin?.previews?.collections as
+						Record<string, LazyComponent<DocPreviewProps> | undefined> | undefined
+				)?.[collection.slug],
 	);
 	const blockLoaders = untrack(() => admin?.previews?.blocks);
 	const hasBlockLoaders = Boolean(blockLoaders && Object.keys(blockLoaders).length > 0);
@@ -189,7 +211,8 @@
 		try {
 			const stored = localStorage.getItem(hiddenKey);
 			// No saved choice: on small screens the preview starts collapsed (toggle to show it).
-			previewHidden = stored === null ? window.matchMedia('(max-width: 800px)').matches : stored === '1';
+			previewHidden =
+				stored === null ? window.matchMedia('(max-width: 800px)').matches : stored === '1';
 		} catch {
 			// storage unavailable: keep the default
 		}
@@ -205,7 +228,9 @@
 	const showPreview = $derived(hasPreview && !previewHidden);
 
 	function confirmDelete(e: SubmitEvent) {
-		if (!confirm(`Delete this ${collection.labels.singular.toLowerCase()}? This can't be undone.`)) {
+		if (
+			!confirm(`Delete this ${collection.labels.singular.toLowerCase()}? This can't be undone.`)
+		) {
 			e.preventDefault();
 		}
 	}
@@ -215,7 +240,10 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- every href comes from ../links, which calls resolve() -->
 
-<svelte:head><title>{mode === 'global' ? title : `${title} · ${collection.labels.plural}`}</title></svelte:head>
+<svelte:head
+	><title>{mode === 'global' ? title : `${title} · ${collection.labels.plural}`}</title
+	></svelte:head
+>
 
 <nav class="crumbs" aria-label="Breadcrumb">
 	{#if mode === 'global'}
@@ -241,13 +269,21 @@
 
 <div class="messages" aria-live="polite">
 	{#if form?.message}<p class="kc-alert" role="alert" data-testid="error">{form.message}</p>{/if}
-	{#if form?.saved}<p class="kc-alert kc-alert--success" role="status" data-testid="saved">Saved</p>{/if}
+	{#if form?.saved}<p class="kc-alert kc-alert--success" role="status" data-testid="saved">
+			Saved
+		</p>{/if}
 	{#if form?.references?.length}
 		<div class="kc-alert" data-testid="references">
 			Still referenced by:
 			<ul>
 				{#each form.references as r (r.collection + r.id + r.path)}
-					<li><a href={refHref(r.collection, r.id)}>{r.collection.startsWith('_global_') ? refLabel(r.collection) : `${r.collection}/${r.id}`}</a> <small>({r.path})</small></li>
+					<li>
+						<a href={refHref(r.collection, r.id)}
+							>{r.collection.startsWith('_global_')
+								? refLabel(r.collection)
+								: `${r.collection}/${r.id}`}</a
+						> <small>({r.path})</small>
+					</li>
 				{/each}
 			</ul>
 		</div>
@@ -255,137 +291,148 @@
 </div>
 
 <div class="edit" class:with-preview={showPreview}>
-<form
-	id="kc-save"
-	class="layout"
-	class:stacked={showPreview}
-	method="POST"
-	action="?/save"
-	novalidate
-	bind:this={formEl}
-	use:enhance={({ cancel, submitter }) => {
-		const asDraft = drafts && submitter?.getAttribute('name') === FORM.draft;
-		if (!validate(asDraft)) {
-			cancel();
-			focusFirstError();
-			return;
-		}
-		clearTimeout(timer);
-		submitting = true;
-		// reset: false. The default form.reset() would wipe the bound fields after a save.
-		return async ({ update }) => {
-			await update({ reset: false });
-			submitting = false;
-		};
-	}}
->
-	<div class="main kc-card">
-		{#if collection.upload}
-			<!-- Create: the file must exist first (its metadata fields are required), so uploading
+	<form
+		id="kc-save"
+		class="layout"
+		class:stacked={showPreview}
+		method="POST"
+		action="?/save"
+		novalidate
+		bind:this={formEl}
+		use:enhance={({ cancel, submitter }) => {
+			const asDraft = drafts && submitter?.getAttribute('name') === FORM.draft;
+			if (!validate(asDraft)) {
+				cancel();
+				focusFirstError();
+				return;
+			}
+			clearTimeout(timer);
+			submitting = true;
+			// reset: false. The default form.reset() would wipe the bound fields after a save.
+			return async ({ update }) => {
+				await update({ reset: false });
+				submitting = false;
+			};
+		}}
+	>
+		<div class="main kc-card">
+			{#if collection.upload}
+				<!-- Create: the file must exist first (its metadata fields are required), so uploading
 			     creates the document and then opens it. Edit: replaces the file in place. -->
-			<FileUpload
-				{collection}
-				doc={mode === 'edit' ? (doc ?? undefined) : undefined}
-				onuploaded={(uploaded) => {
-					if (mode === 'create') void goto(docHref(collection.slug, String(uploaded.id)));
-					else void invalidateAll();
-				}}
-			/>
-		{/if}
-		<RenderFields
-			fields={collection.fields}
-			layout={collection.layout}
-			bind:values
-			position="main"
-		/>
-		{#if mode === 'create' && collection.auth && canInvite}
-			<label class="invite">
-				<input type="checkbox" name={FORM.invite} bind:checked={invite} />
-				Email an invite: they choose their own password
-			</label>
-		{/if}
-		{#if mode === 'create' && collection.auth && !invite}
-			<div class="kc-field" data-path={FORM.password}>
-				<label for="kc-password">Password<span aria-hidden="true">*</span></label>
-				<input
-					id="kc-password"
-					class="kc-input"
-					type="password"
-					name={FORM.password}
-					autocomplete="new-password"
-					bind:value={password}
-					aria-invalid={errors[FORM.password] ? 'true' : undefined}
+				<FileUpload
+					{collection}
+					doc={mode === 'edit' ? (doc ?? undefined) : undefined}
+					onuploaded={(uploaded) => {
+						if (mode === 'create') void goto(docHref(collection.slug, String(uploaded.id)));
+						else void invalidateAll();
+					}}
 				/>
-				{#if errors[FORM.password]}<p class="err" role="alert">{errors[FORM.password]}</p>{/if}
-			</div>
-		{/if}
-	</div>
-
-	<aside class="side">
-		<div class="kc-card">
+			{/if}
 			<RenderFields
 				fields={collection.fields}
 				layout={collection.layout}
 				bind:values
-				position="sidebar"
+				position="main"
 			/>
-			{#if drafts && mode !== 'create' && status}
-				<p class="status">
-					<span
-						class="kc-badge"
-						class:kc-badge--published={status === 'published'}
-						class:kc-badge--changed={status === 'changed'}
-						data-testid="doc-status">{statusLabel}</span
-					>
-				</p>
+			{#if mode === 'create' && collection.auth && canInvite}
+				<label class="invite">
+					<input type="checkbox" name={FORM.invite} bind:checked={invite} />
+					Email an invite: they choose their own password
+				</label>
 			{/if}
-			{#if doc}
-				<dl class="meta">
-					<dt>ID</dt>
-					<dd><code>{doc.id}</code></dd>
-					{#if doc.createdAt}<dt>Created</dt><dd>{fmtDate(doc.createdAt)}</dd>{/if}
-					{#if doc.updatedAt}<dt>Updated</dt><dd>{fmtDate(doc.updatedAt)}</dd>{/if}
-				</dl>
-			{/if}
-			{#if !readOnly}
-				<!-- Publish comes first: it is what Enter submits, and it works without JS. -->
-				<button class="kc-btn kc-btn--primary" disabled={submitting}>
-					{submitting ? 'Saving…' : drafts ? 'Publish' : mode === 'create' ? 'Create' : 'Save'}
-				</button>
-				{#if drafts}
-					<button class="kc-btn" name={FORM.draft} value="1" disabled={submitting}>Save draft</button>
-				{/if}
-				{#if canAutosave}
-					<p class="kc-muted autosave" role="status" aria-live="polite" data-testid="autosave">{autosaveMsg}</p>
-				{/if}
-			{:else}
-				<p class="kc-muted">You can view this {mode === 'global' ? 'global' : 'document'} but not change it.</p>
-			{/if}
-			{#if mode === 'edit' && drafts && data.permissions.update && (status === 'published' || status === 'changed')}
-				<button class="kc-btn" type="submit" form="kc-unpublish">Unpublish</button>
-			{/if}
-			{#if versionCount !== undefined && doc}
-				<a class="versions-link" href={mode === 'global' && collection.globalSlug ? globalVersionsHref(collection.globalSlug) : versionsHref(collection.slug, String(doc.id))}
-					>Versions ({versionCount})</a
-				>
-			{/if}
-			{#if mode === 'edit' && data.permissions.delete}
-				<button class="kc-btn kc-btn--danger" type="submit" form="kc-delete">Delete</button>
+			{#if mode === 'create' && collection.auth && !invite}
+				<div class="kc-field" data-path={FORM.password}>
+					<label for="kc-password">Password<span aria-hidden="true">*</span></label>
+					<input
+						id="kc-password"
+						class="kc-input"
+						type="password"
+						name={FORM.password}
+						autocomplete="new-password"
+						bind:value={password}
+						aria-invalid={errors[FORM.password] ? 'true' : undefined}
+					/>
+					{#if errors[FORM.password]}<p class="err" role="alert">{errors[FORM.password]}</p>{/if}
+				</div>
 			{/if}
 		</div>
-	</aside>
-</form>
-{#if showPreview}
-	<div class="preview-col">
-		<PreviewPane>
-			{#if docPreview}
-				<LazyPreview loader={docPreview} props={{ doc: values }} label="preview" />
-			{:else if blockLoaders}
-				<BlocksPreview entries={blockEntries} loaders={blockLoaders} doc={values} />
-			{/if}
-		</PreviewPane>
-	</div>
-{/if}
+
+		<aside class="side" use:fitToViewport={'max-height'}>
+			<div class="kc-card">
+				<RenderFields
+					fields={collection.fields}
+					layout={collection.layout}
+					bind:values
+					position="sidebar"
+				/>
+				{#if drafts && mode !== 'create' && status}
+					<p class="status">
+						<span
+							class="kc-badge"
+							class:kc-badge--published={status === 'published'}
+							class:kc-badge--changed={status === 'changed'}
+							data-testid="doc-status">{statusLabel}</span
+						>
+					</p>
+				{/if}
+				{#if doc}
+					<dl class="meta">
+						<dt>ID</dt>
+						<dd><code>{doc.id}</code></dd>
+						{#if doc.createdAt}<dt>Created</dt>
+							<dd>{fmtDate(doc.createdAt)}</dd>{/if}
+						{#if doc.updatedAt}<dt>Updated</dt>
+							<dd>{fmtDate(doc.updatedAt)}</dd>{/if}
+					</dl>
+				{/if}
+				{#if !readOnly}
+					<!-- Publish comes first: it is what Enter submits, and it works without JS. -->
+					<button class="kc-btn kc-btn--primary" disabled={submitting}>
+						{submitting ? 'Saving…' : drafts ? 'Publish' : mode === 'create' ? 'Create' : 'Save'}
+					</button>
+					{#if drafts}
+						<button class="kc-btn" name={FORM.draft} value="1" disabled={submitting}
+							>Save draft</button
+						>
+					{/if}
+					{#if canAutosave}
+						<p class="kc-muted autosave" role="status" aria-live="polite" data-testid="autosave">
+							{autosaveMsg}
+						</p>
+					{/if}
+				{:else}
+					<p class="kc-muted">
+						You can view this {mode === 'global' ? 'global' : 'document'} but not change it.
+					</p>
+				{/if}
+				{#if mode === 'edit' && drafts && data.permissions.update && (status === 'published' || status === 'changed')}
+					<button class="kc-btn" type="submit" form="kc-unpublish">Unpublish</button>
+				{/if}
+				{#if versionCount !== undefined && doc}
+					<a
+						class="versions-link"
+						href={mode === 'global' && collection.globalSlug
+							? globalVersionsHref(collection.globalSlug)
+							: versionsHref(collection.slug, String(doc.id))}>Versions ({versionCount})</a
+					>
+				{/if}
+				{#if mode === 'edit' && data.permissions.delete}
+					<button class="kc-btn kc-btn--danger" type="submit" form="kc-delete">Delete</button>
+				{/if}
+			</div>
+		</aside>
+	</form>
+	{#if showPreview}
+		<div class="preview-col" use:fitToViewport>
+			<PreviewPane>
+				{#if docPreview}
+					<LazyPreview loader={docPreview} props={{ doc: values }} label="preview" />
+				{:else if blockLoaders}
+					<BlocksPreview entries={blockEntries} loaders={blockLoaders} doc={values} />
+				{/if}
+			</PreviewPane>
+		</div>
+	{/if}
 </div>
 
 {#if mode === 'edit' && drafts && data.permissions.update && (status === 'published' || status === 'changed')}
@@ -466,10 +513,12 @@
 		gap: 1rem;
 		align-items: start;
 	}
+	/* Sticky beside the form, sized to the window (fitToViewport). */
 	.preview-col {
 		position: sticky;
 		top: 1rem;
 		margin-top: 1rem;
+		height: calc(100dvh - 2rem);
 	}
 	.layout.stacked {
 		grid-template-columns: minmax(0, 1fr);
@@ -492,9 +541,15 @@
 		display: grid;
 		gap: 0.9rem;
 	}
+	/* Sticky beside the form; scrolls on its own when taller than the window (fitToViewport). */
 	.side {
 		position: sticky;
 		top: 1rem;
+	}
+	/* Only while it sits sticky beside the form: then it may be taller than the window and scrolls on its own.
+	   With the preview on it is an ordinary card in the page's flow. */
+	.layout:not(.stacked) .side {
+		overflow-y: auto;
 	}
 	.status,
 	.autosave {
@@ -552,6 +607,7 @@
 		}
 		.preview-col {
 			position: static;
+			height: 80dvh;
 		}
 	}
 	@media (max-width: 800px) {

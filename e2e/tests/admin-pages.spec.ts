@@ -73,7 +73,8 @@ test('list search filters by title', async ({ page }) => {
 	await expect(row(page, other)).toHaveCount(1);
 	await expect(row(page, renamed)).toHaveCount(1);
 
-	await page.getByRole('searchbox', { name: 'Search' }).fill(renamed);
+	// exact: the sidebar's menu search is "Search the menu".
+	await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(renamed);
 	await page.getByRole('button', { name: 'Search', exact: true }).click();
 	await expect(page).toHaveURL(/[?&]q=/);
 	await expect(row(page, renamed)).toHaveCount(1);

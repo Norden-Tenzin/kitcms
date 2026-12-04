@@ -1173,7 +1173,9 @@ function toClientField(field: SanitizedField): ClientField {
 	const { admin, ...rest } = field;
 	const { condition, ...adminRest } = admin;
 	const out: Raw = { ...rest, admin: condition ? { ...adminRest, hasCondition: true } : { ...adminRest } };
-	for (const k of ['defaultValue', 'validate', 'access', 'hooks']) delete out[k];
+	for (const k of ['validate', 'access', 'hooks']) delete out[k];
+	// A function default runs on the server per create; only a plain value can go to the browser (new rows).
+	if (typeof field.defaultValue === 'function' || field.defaultValue === undefined) delete out.defaultValue;
 	if (field.type === 'group' || field.type === 'array') out.fields = field.fields.map(toClientField);
 	if (field.type === 'blocks') {
 		out.blocks = field.blocks.map(

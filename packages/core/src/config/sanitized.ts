@@ -24,6 +24,7 @@ import type {
 export type Mode = 'server' | 'client';
 
 type ServerOnly<M extends Mode, T> = M extends 'server' ? T : unknown;
+type ClientOnly<M extends Mode, T> = M extends 'client' ? T : unknown;
 
 export interface NormalizedFieldHooks {
 	beforeValidate: FieldHook<unknown>[];
@@ -49,6 +50,17 @@ interface FieldBase<T extends DataFieldType, M extends Mode> {
 	required: boolean;
 	admin: M extends 'server' ? FieldAdmin & ClientFieldAdmin : ClientFieldAdmin;
 }
+
+type ClientExtras<M extends Mode> = ClientOnly<
+	M,
+	{
+		/**
+		 * The field's `defaultValue` when it is a plain value: what a new array or blocks row starts with in the
+		 * admin. A function default (called per create on the server) is not sent.
+		 */
+		defaultValue?: unknown;
+	}
+>;
 
 type ServerExtras<M extends Mode> = ServerOnly<
 	M,
@@ -98,7 +110,8 @@ export type AnyField<M extends Mode = 'server'> = (
 			labels: Labels;
 	  })
 ) &
-	ServerExtras<M>;
+	ServerExtras<M> &
+	ClientExtras<M>;
 
 export type SanitizedField = AnyField<'server'>;
 export type ClientField = AnyField<'client'>;

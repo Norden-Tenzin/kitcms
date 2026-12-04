@@ -194,13 +194,14 @@ describe('admin branding (SSR smoke)', () => {
 		expect(root).not.toContain('--kc-accent-text');
 	});
 
-	it('renders the logo in the header next to the title', () => {
+	it('renders the logo in the sidebar next to the title', () => {
 		const { body } = render(Admin, {
 			props: { data: listData({ logo: 'https://cdn.example.com/logo.svg', colors: {} }) },
 		});
-		// Svelte adds scoped class hashes and hydration comments, so match loosely.
+		// Svelte adds scoped class hashes and hydration comments, so match loosely. The logo is decorative
+		// (empty alt): the title beside it names the link.
 		expect(body).toMatch(
-			/<a class="brand[^"]*"[^>]*>(?:<!--[^>]*-->)*<img class="logo[^"]*" src="https:\/\/cdn\.example\.com\/logo\.svg" alt="Test admin"\/>(?:<!--[^>]*-->)*\s*Test admin<\/a>/,
+			/<a class="brand[^"]*"[^>]*>(?:<!--[^>]*-->)*<img class="logo[^"]*" src="https:\/\/cdn\.example\.com\/logo\.svg" alt=""\/>(?:<!--[^>]*-->)*\s*<span[^>]*>Test admin<\/span><\/a>/,
 		);
 	});
 
