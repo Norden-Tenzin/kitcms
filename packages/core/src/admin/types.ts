@@ -75,6 +75,8 @@ interface SignedIn extends Base {
 	globals: AdminNavItem[];
 	/** Plugin panels the user may see (`/admin/plugins/:plugin/:id`), in config order. */
 	panels: AdminPanelNavItem[];
+	/** `admin.groupOrder`: these sidebar groups first, in this order; the others alphabetically. */
+	groupOrder?: string[];
 }
 
 export interface AdminPanelNavItem {

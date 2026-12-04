@@ -52,6 +52,7 @@ export default defineConfig({
 |---|---|
 | `globals` | An array of `global()` definitions. See [Globals](./globals.md). |
 | `admin.title` | Shown in the admin header and browser title. Default `'kitcms'`. Can be a function. See [Per-request values](./per-request-values.md). |
+| `admin.groupOrder` | Sidebar group names (`admin.group` of collections, globals and panels) to list first, in this order. Other groups follow alphabetically. Default `[]`. |
 | `admin.branding` | Logo and accent colours. See [Admin branding](./admin-branding.md). |
 | `admin.user` | Slug of the auth collection. Defaults to the collection marked `auth: true`, else a built-in `users` collection. See [Auth and users](../auth/index.md). |
 | `media.publicUrl` | Public base URL of the R2 bucket, such as `https://media.example.com`. Without it, the Worker serves files under `/api/media/`. See [Media](../media/index.md). |

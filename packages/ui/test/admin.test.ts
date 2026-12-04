@@ -135,6 +135,65 @@ describe('globals (SSR smoke)', () => {
 		expect(body).not.toContain('New');
 	});
 
+	it('renders a custom field component inside the field shell and submits its value as JSON', () => {
+		const look = { type: 'json', name: 'look', label: 'Look', required: false, admin: { component: 'lookEditor', description: 'Colours and fonts' } };
+		const withLook = { ...site, fields: [...site.fields, look], layout: [...site.layout, { kind: 'field', name: 'look' }] } as unknown as ClientCollection;
+		const data = { ...globalData(), collection: withLook, doc: { id: 'site', siteName: 'Hotel', look: { primary: '#123456' } } } as AdminData;
+		const registered = render(Admin, { props: { data, admin: { fields: { lookEditor: () => new Promise(() => {}) } } } });
+		expect(registered.body).toContain('Colours and fonts');
+		expect(registered.body).toMatch(/<input type="hidden" name="look" value="\{&quot;primary&quot;:&quot;#123456&quot;\}"/);
+		expect(registered.body).toContain('Loading…');
+		const missing = render(Admin, { props: { data } });
+		expect(missing.body).toContain('No component "lookEditor" is registered');
+		expect(missing.body).toContain('name="look"');
+	});
+
+	it('titles a global by its label, not its slug', () => {
+		const { body } = render(Admin, { props: { data: globalData() } });
+		expect(body).toMatch(/<h1[^>]*>Site settings<\/h1>/);
+	});
+
+	it('lists a global with a group in that group, not under Globals', () => {
+		const data = {
+			...globalData(),
+			nav: [{ slug: 'posts', label: 'Posts', group: 'Content' }],
+			globals: [{ slug: 'site', label: 'Site settings', group: 'Content' }],
+		};
+		const { body } = render(Admin, { props: { data } });
+		expect(body).not.toContain('>Globals<');
+		const content = body.slice(body.indexOf('>Content<'));
+		expect(content).toContain('/admin/globals/site');
+		expect(content.indexOf('/admin/collections/posts')).toBeLessThan(content.indexOf('/admin/globals/site'));
+	});
+
+	it('orders sidebar groups by admin.groupOrder, the rest alphabetically', () => {
+		const data = {
+			...globalData(),
+			nav: [
+				{ slug: 'posts', label: 'Posts', group: 'Content' },
+				{ slug: 'rooms', label: 'Rooms', group: 'Hotel' },
+				{ slug: 'redirects', label: 'Redirects', group: 'SEO' },
+			],
+			globals: [{ slug: 'site', label: 'Room page', group: 'Templates' }],
+			groupOrder: ['Content', 'Templates'],
+		};
+		const { body } = render(Admin, { props: { data } });
+		const headings = [...body.matchAll(/class="group[^"]*">([^<]+)</g)].map((match) => match[1]);
+		expect(headings).toEqual(['Content', 'Templates', 'Hotel', 'SEO']);
+	});
+
+	it('shows a group heading once when a plugin panel shares it', () => {
+		const data = {
+			...globalData(),
+			globals: [{ slug: 'site', label: 'Site settings', group: 'Site' }],
+			panels: [{ plugin: 'onboarding', id: 'start', label: 'Getting started', group: 'Site' }],
+		};
+		const { body } = render(Admin, { props: { data } });
+		expect(body.match(/>Site</g)?.length).toBe(1);
+		const site = body.slice(body.indexOf('>Site<'));
+		expect(site.indexOf('/admin/globals/site')).toBeLessThan(site.indexOf('Getting started'));
+	});
+
 	it('is read-only without update permission', () => {
 		const { body } = render(Admin, { props: { data: globalData(false) } });
 		expect(body).toContain('view this global but not change it');
@@ -194,13 +253,14 @@ describe('admin branding (SSR smoke)', () => {
 		expect(root).not.toContain('--kc-accent-text');
 	});
 
-	it('renders the logo in the header next to the title', () => {
+	it('renders the logo in the sidebar next to the title', () => {
 		const { body } = render(Admin, {
 			props: { data: listData({ logo: 'https://cdn.example.com/logo.svg', colors: {} }) },
 		});
-		// Svelte adds scoped class hashes and hydration comments, so match loosely.
+		// Svelte adds scoped class hashes and hydration comments, so match loosely. The logo is decorative
+		// (empty alt): the title beside it names the link.
 		expect(body).toMatch(
-			/<a class="brand[^"]*"[^>]*>(?:<!--[^>]*-->)*<img class="logo[^"]*" src="https:\/\/cdn\.example\.com\/logo\.svg" alt="Test admin"\/>(?:<!--[^>]*-->)*\s*Test admin<\/a>/,
+			/<a class="brand[^"]*"[^>]*>(?:<!--[^>]*-->)*<img class="logo[^"]*" src="https:\/\/cdn\.example\.com\/logo\.svg" alt=""\/>(?:<!--[^>]*-->)*\s*<span[^>]*>Test admin<\/span><\/a>/,
 		);
 	});
 

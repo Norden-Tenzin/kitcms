@@ -11,6 +11,7 @@ export type {
 	AdminClientConfig,
 	AdminPreviews,
 	BlockPreviewProps,
+	CustomFieldProps,
 	DocPreviewProps,
 	LazyComponent,
 	PreviewDoc,

@@ -137,7 +137,7 @@ for (const size of SIZES) {
 				await page.getByTestId('preview-toggle').click();
 			}
 			await expect(pane).toBeVisible();
-			await expect(pane.getByRole('heading', { name: 'Preview me' })).toBeVisible();
+			await expect(page.frameLocator('[data-testid="preview-frame"]').getByRole('heading', { name: 'Preview me' })).toBeVisible();
 			if (mobile) {
 				const box = await pane.boundingBox();
 				expect(box!.width).toBeGreaterThan(size.width * 0.85);

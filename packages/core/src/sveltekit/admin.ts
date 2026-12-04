@@ -287,6 +287,7 @@ const loadView = async (event: RequestEvent): Promise<AdminData> => {
 		user: me(user),
 		nav: await nav(k),
 		globals: await globalsNav(k),
+		groupOrder: k.config.admin.groupOrder,
 		panels: panels.map(({ plugin, panel }) => ({
 			plugin,
 			id: panel.id,

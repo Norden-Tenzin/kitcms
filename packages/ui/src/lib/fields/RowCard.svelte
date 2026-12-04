@@ -2,6 +2,7 @@
 	// One collapsible, reorderable row of an array/blocks field. The body stays in the DOM when
 	// collapsed (`hidden`), so every input is still submitted.
 	import type { Snippet } from 'svelte';
+	import Icon from '../Icon.svelte';
 
 	let {
 		index,
@@ -68,11 +69,11 @@
 		{#if !readOnly}
 			<button
 				type="button"
-				class="kc-btn kc-btn--ghost kc-row-card__handle"
+				class="kc-btn kc-btn--ghost kc-btn--icon kc-row-card__handle"
 				draggable="true"
 				aria-label="Drag to reorder row {n}"
 				{ondragstart}
-				{ondragend}>&#8942;&#8942;</button
+				{ondragend}><Icon name="grip" /></button
 			>
 		{/if}
 		<button
@@ -86,33 +87,45 @@
 			<span class="kc-row-card__index">{n}</span>
 			<span class="kc-row-card__title">{title}</span>
 			{#if subtitle}<span class="kc-muted kc-row-card__sub">{subtitle}</span>{/if}
-			{#if hasError}<span class="kc-row-card__err" role="img" aria-label="This row has errors">!</span>{/if}
-			<span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+			{#if hasError}<span class="kc-row-card__err" role="img" aria-label="This row has errors"
+					>!</span
+				>{/if}
+			<span class="kc-row-card__chevron" class:kc-row-card__chevron--collapsed={collapsed}
+				><Icon name="chevron-down" /></span
+			>
 		</button>
 		{#if !readOnly}
 			<span class="kc-row-card__tools">
 				{#if actions}{@render actions()}{/if}
 				<button
 					type="button"
-					class="kc-btn kc-btn--ghost"
+					class="kc-btn kc-btn--ghost kc-btn--icon"
 					aria-label="Move row {n} up"
 					disabled={index === 0}
-					onclick={() => onmove(-1)}>&uarr;</button
+					title="Move up"
+					onclick={() => onmove(-1)}><Icon name="arrow-up" /></button
 				>
 				<button
 					type="button"
-					class="kc-btn kc-btn--ghost"
+					class="kc-btn kc-btn--ghost kc-btn--icon"
 					aria-label="Move row {n} down"
 					disabled={index === count - 1}
-					onclick={() => onmove(1)}>&darr;</button
+					title="Move down"
+					onclick={() => onmove(1)}><Icon name="arrow-down" /></button
 				>
 				{#if canDuplicate}
-					<button type="button" class="kc-btn kc-btn--ghost" aria-label="Duplicate row {n}" onclick={onduplicate}
-						>Duplicate</button
+					<button
+						type="button"
+						class="kc-btn kc-btn--ghost"
+						aria-label="Duplicate row {n}"
+						onclick={onduplicate}><Icon name="copy" />Duplicate</button
 					>
 				{/if}
-				<button type="button" class="kc-btn kc-btn--ghost kc-btn--danger" aria-label="Remove row {n}" onclick={onremove}
-					>Remove</button
+				<button
+					type="button"
+					class="kc-btn kc-btn--ghost kc-btn--danger"
+					aria-label="Remove row {n}"
+					onclick={onremove}><Icon name="trash" />Remove</button
 				>
 			</span>
 		{/if}
@@ -149,10 +162,10 @@
 	.kc-row-card__handle {
 		cursor: grab;
 		padding-inline: 0.375rem;
-		letter-spacing: -0.2em;
+		color: var(--kc-muted);
 	}
 	.kc-row-card__toggle {
-		flex: 1 1 10rem;
+		flex: 1 1 0;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
@@ -190,8 +203,24 @@
 		font-size: 0.75rem;
 		font-weight: 700;
 	}
+	.kc-row-card__chevron {
+		margin-left: auto;
+		color: var(--kc-muted);
+		transition: transform 120ms ease;
+	}
+	.kc-row-card__chevron--collapsed {
+		transform: rotate(-90deg);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.kc-row-card__chevron {
+			transition: none;
+		}
+	}
+	/* Always their own line under the title, so the header looks the same at every width. */
 	.kc-row-card__tools {
+		flex: 1 1 100%;
 		display: flex;
+		align-items: center;
 		gap: 0.125rem;
 		flex-wrap: wrap;
 	}
@@ -216,10 +245,8 @@
 		}
 		.kc-row-card__toggle {
 			min-height: 2.75rem;
-			flex-basis: 6rem;
 		}
 		.kc-row-card__tools {
-			flex: 1 1 100%;
 			gap: 0.25rem;
 		}
 		.kc-row-card__tools :global(.kc-btn) {

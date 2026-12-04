@@ -20,6 +20,11 @@
 	min-height: 100vh;
 	box-sizing: border-box;
 }
+/* The admin fills the window edge to edge (its sidebar is pinned to the window), so the browser's default
+   page margin goes, on admin pages only. */
+body:has(.kitcms-admin) {
+	margin: 0;
+}
 @media (prefers-color-scheme: dark) {
 	.kitcms-admin {
 		--kc-bg: #0f1115;
@@ -62,6 +67,21 @@
 	border-radius: var(--kc-radius);
 	padding: 0.4rem 0.6rem;
 	min-height: 2.25rem;
+}
+/* A single-choice select draws its own chevron, inset like the text, instead of the browser's arrow that sits
+   against the border. */
+.kitcms-admin select.kc-input:not([multiple]) {
+	appearance: none;
+	padding-right: 2.25rem;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 0.75rem center;
+	background-size: 1rem;
+}
+@media (prefers-color-scheme: dark) {
+	.kitcms-admin select.kc-input:not([multiple]) {
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2398a2b3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+	}
 }
 .kitcms-admin textarea.kc-input {
 	min-height: 5rem;
@@ -119,6 +139,11 @@
 .kitcms-admin .kc-btn--ghost {
 	background: transparent;
 	border-color: transparent;
+}
+/* A button that is only an icon (its name comes from aria-label). */
+.kitcms-admin .kc-btn--icon {
+	padding-inline: 0.5rem;
+	min-width: 2.25rem;
 }
 .kitcms-admin .kc-btn--ghost:hover {
 	background: color-mix(in srgb, var(--kc-muted) 15%, transparent);

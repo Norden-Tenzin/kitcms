@@ -85,6 +85,13 @@ export interface FieldAdmin {
 	 * on every save round trip. A hidden field's value is kept, and its validation is skipped.
 	 */
 	condition?: (data: Record<string, unknown>, siblingData: Record<string, unknown>) => boolean;
+	/**
+	 * Edit this field with your own component instead of the built-in input: the name it is registered under in
+	 * `src/kitcms.admin.ts` (`defineAdmin({ fields: { <name>: () => import('...') } })`). The component edits the
+	 * value; kitcms labels the field, shows its errors and submits the value. Only on `json` fields and the
+	 * single-value fields `text`, `textarea`, `email`, `number`, `select` (not `hasMany`) and `date`.
+	 */
+	component?: string;
 }
 
 /** Options shared by every data field. `T` is the field's value type. */

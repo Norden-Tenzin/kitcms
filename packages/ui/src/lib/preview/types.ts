@@ -26,12 +26,17 @@
 // The edit view shows the preview pane when the collection/global has a preview, or when any
 // `blocks` field of the document has a block with a preview (a default preview then renders the
 // blocks in order, using each block's component, and a labelled placeholder for the others).
-// Previews render in the admin DOM inside `.kitcms-preview` (no iframe), with a desktop/mobile
-// width toggle (100% / 390px). Site CSS that previews need must be imported by the preview
-// components themselves and should be scoped (Svelte component styles are).
+// Previews render inside `.kitcms-preview`, in an iframe whose viewport is 1280px (desktop) or 390px
+// (mobile), scaled down to fit the pane, so the site's own `@media` queries apply; a full-screen
+// toggle shows it at full size. The components still run in the admin page (the rendered element is
+// moved into the iframe, and the page's stylesheets are mirrored there), so they read the live form
+// state directly. Site CSS that previews need must be imported by the preview components themselves
+// and should be scoped (Svelte component styles are). Clicks inside the preview don't reach Svelte
+// event handlers: previews are for looking at.
 
 import type { Component } from 'svelte';
 import type { CollectionSlug, GlobalSlug, RegisteredConfig } from '@kitcms/core';
+import type { ClientField } from '@kitcms/core/client';
 
 /** A lazily imported Svelte component (`() => import('./X.svelte')`). */
 export type LazyComponent<Props extends Record<string, unknown>> = () => Promise<{
@@ -64,9 +69,29 @@ export interface AdminPreviews {
 	blocks?: Record<string, LazyComponent<BlockPreviewProps>>;
 }
 
+/**
+ * Props of a custom field component (a field's `admin.component`, registered under `fields` in
+ * `src/kitcms.admin.ts`). It edits `value` through `bind:value`; kitcms renders the label, description and
+ * error around it and submits the value (JSON for json fields, the plain value otherwise).
+ */
+export interface CustomFieldProps {
+	field: ClientField;
+	/** The field's dot path: its error key. */
+	path: string;
+	/** The `id` for the component's main input, which the field's label points at. */
+	id: string;
+	/** `$bindable()`: the field's live value. */
+	value: unknown;
+	/** The user may not change the document: show the value without editing it. */
+	readOnly: boolean;
+	[key: string]: unknown;
+}
+
 /** Client-side admin options. Everything here is shipped to the browser. */
 export interface AdminClientConfig {
 	previews?: AdminPreviews;
+	/** Custom field components, by the name a field's `admin.component` gives (loaded on the edit views that use them). */
+	fields?: Record<string, LazyComponent<CustomFieldProps>>;
 }
 
 /** Declares the client-side admin options in `src/kitcms.admin.ts` (identity at runtime). */

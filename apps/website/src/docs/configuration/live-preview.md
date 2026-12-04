@@ -28,7 +28,9 @@ Keep server-only code out of this file. It ships to the browser.
 
 ## How the pane works
 
-- The edit view shows the pane beside the form (stacked on narrow screens), with Hide/Show and Desktop/Mobile (390 px) toggles.
+- The edit view shows the pane beside the form (stacked on narrow screens), with Hide/Show, Desktop/Mobile and Full screen toggles.
+- The preview renders in an iframe with a real viewport: 1280 px wide on Desktop, 390 px on Mobile, scaled down to fit the pane. Your site's `@media` queries apply as they would on that screen. Full screen shows it at full size (Esc leaves).
+- Your component still runs in the admin page and is moved into the iframe, so it reads the live form state directly, and the page's stylesheets are copied in. Clicks inside the preview don't reach Svelte event handlers: the preview is for looking at.
 - A **collection or global preview** takes over the pane.
 - Without one, if any `blocks` value has a registered block preview, the blocks render in document order. A block without a preview shows a labelled placeholder.
 - Nothing renders on the server. The pane says "Loading preview..." and loads your component in the browser. A load or render error shows inline and never breaks the form.

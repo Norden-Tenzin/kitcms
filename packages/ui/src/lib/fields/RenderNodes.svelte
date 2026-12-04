@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ClientField, LayoutNode } from '@kitcms/core/client';
 	import Self from './RenderNodes.svelte';
+	import CustomField from './CustomField.svelte';
 	import { fieldComponents } from './registry';
 
 	let {
@@ -38,7 +39,9 @@
 		{@const field = byName.get(node.name)}
 		{#if field && visible(field)}
 			{@const Comp = fieldComponents[field.type]}
-			{#if Comp}
+			{#if field.admin.component}
+				<CustomField {field} path={pathOf(field.name)} bind:value={values[field.name]} />
+			{:else if Comp}
 				<Comp {field} path={pathOf(field.name)} bind:value={values[field.name]} />
 			{:else}
 				<p class="kc-missing">No admin component for "{field.type}" fields ({field.name}).</p>
@@ -108,6 +111,10 @@
 		display: grid;
 		gap: 1rem;
 		padding-top: 0.75rem;
+	}
+	/* `display: grid` above would otherwise override the `hidden` attribute and show every tab at once. */
+	[role='tabpanel'][hidden] {
+		display: none;
 	}
 	.kc-tabs__list {
 		display: flex;

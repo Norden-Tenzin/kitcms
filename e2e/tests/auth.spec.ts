@@ -39,7 +39,9 @@ test('log out, a wrong password shows an error, the right one signs in', async (
 	await page.getByRole('button', { name: 'Sign in' }).click();
 	await expect(page.getByTestId('whoami')).toHaveText(ADMIN.email);
 
-	await page.getByRole('button', { name: 'Log out' }).click();
+	// Log out sits in the account menu (the email at the bottom of the sidebar).
+	await page.getByTestId('account-menu').click();
+	await page.getByRole('menuitem', { name: 'Log out' }).click();
 	await expect(page.getByText('Sign in to continue.')).toBeVisible();
 	await expect(page.getByTestId('whoami')).toHaveCount(0);
 	// Protected pages bounce back to the sign-in form.
