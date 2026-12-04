@@ -92,12 +92,13 @@
 	const interval = untrack(() => autosaveInterval(collection));
 	const canAutosave = untrack(() => drafts && interval > 0 && mode !== 'create' && !readOnly);
 	let autosaveMsg = $state('');
-	setFormContext({ collection, mode, readOnly, errors, hidden });
+	setFormContext({ collection, mode, readOnly, errors, hidden, customFields: untrack(() => admin?.fields) });
 
 	const title = $derived.by(() => {
+		// A global is one document: its label names it (its `id` is only the slug).
+		if (mode === 'global') return collection.labels.singular;
 		const t = values[collection.admin.useAsTitle];
 		if (typeof t === 'string' && t) return t;
-		if (mode === 'global') return collection.labels.singular;
 		return mode === 'edit' && doc ? doc.id : `New ${collection.labels.singular.toLowerCase()}`;
 	});
 

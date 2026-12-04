@@ -36,6 +36,7 @@
 
 import type { Component } from 'svelte';
 import type { CollectionSlug, GlobalSlug, RegisteredConfig } from '@kitcms/core';
+import type { ClientField } from '@kitcms/core/client';
 
 /** A lazily imported Svelte component (`() => import('./X.svelte')`). */
 export type LazyComponent<Props extends Record<string, unknown>> = () => Promise<{
@@ -68,9 +69,29 @@ export interface AdminPreviews {
 	blocks?: Record<string, LazyComponent<BlockPreviewProps>>;
 }
 
+/**
+ * Props of a custom field component (a field's `admin.component`, registered under `fields` in
+ * `src/kitcms.admin.ts`). It edits `value` through `bind:value`; kitcms renders the label, description and
+ * error around it and submits the value (JSON for json fields, the plain value otherwise).
+ */
+export interface CustomFieldProps {
+	field: ClientField;
+	/** The field's dot path: its error key. */
+	path: string;
+	/** The `id` for the component's main input, which the field's label points at. */
+	id: string;
+	/** `$bindable()`: the field's live value. */
+	value: unknown;
+	/** The user may not change the document: show the value without editing it. */
+	readOnly: boolean;
+	[key: string]: unknown;
+}
+
 /** Client-side admin options. Everything here is shipped to the browser. */
 export interface AdminClientConfig {
 	previews?: AdminPreviews;
+	/** Custom field components, by the name a field's `admin.component` gives (loaded on the edit views that use them). */
+	fields?: Record<string, LazyComponent<CustomFieldProps>>;
 }
 
 /** Declares the client-side admin options in `src/kitcms.admin.ts` (identity at runtime). */

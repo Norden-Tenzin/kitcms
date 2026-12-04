@@ -38,7 +38,7 @@ export default defineConfig({ collections: [], globals: [site] });
 | `slug` | Lowercase letters, digits, `-` and `_`. Unique among globals. Required. |
 | `fields` | The fields, as in a collection. Required. |
 | `label` | Admin label. Default: derived from the slug (`site-settings` becomes `Site settings`). |
-| `admin` | `{ description?, group?, hidden? }`. |
+| `admin` | `{ description?, group?, hidden? }`. With a `group`, the global is listed in that sidebar group after its collections; without one, under Globals. |
 | `access` | `{ read, update }`. Rules return booleans only. Default: signed-in users only. |
 | `hooks` | The collection hooks without the delete hooks. |
 | `versions` | History and drafts, as on collections. See [Drafts and versions](./drafts-and-versions.md). |

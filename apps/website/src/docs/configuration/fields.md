@@ -43,6 +43,7 @@ f.text({
 | `width` | CSS width inside a `row`, such as `'50%'`. |
 | `placeholder` | Input placeholder. |
 | `condition` | `(data, siblingData) => boolean`. Shows the field only when it returns true. Evaluated on the server on load and on every save. A hidden field keeps its value and skips validation. |
+| `component` | Edit the field with your own Svelte component: the name it is registered under in `src/kitcms.admin.ts`. See [Custom field components](#custom-field-components). |
 
 ## Column options
 
@@ -232,3 +233,18 @@ Here `body` and `seo` are top-level fields of the document. The key `content` is
 ## What you can filter on
 
 `where` works on `id`, `createdAt`, `updatedAt`, every top-level column field and top-level `hasMany` relationships. Fields stored as JSON (`group`, `array`, `blocks`, `json`, `richText`) cannot be filtered. See [The Local API](../content/local-api.md).
+
+## Custom field components
+
+When the built-in input doesn't fit (a colour palette, a font picker), give the field `admin.component` and register a component under that name in `src/kitcms.admin.ts`:
+
+```ts
+// kitcms.config.ts
+look: f.json({ admin: { component: 'lookEditor', description: 'The site’s colours and fonts.' } }),
+
+// kitcms.admin.ts
+export default defineAdmin({ fields: { lookEditor: () => import('#lib/LookEditor.svelte') } });
+```
+
+The component receives `CustomFieldProps`: `field`, `path`, `id` (for its main input, which the label points at), `readOnly`, and `value` to edit with `bind:value`. kitcms renders the label, description and error around it and submits the value: as JSON for `json` fields, as plain text otherwise. Custom components work on `json` fields and on single-value `text`, `textarea`, `email`, `number`, `select` and `date` fields. Validation stays on the field (`validate`, `required`), on the server as for any field.
+

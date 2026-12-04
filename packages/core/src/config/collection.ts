@@ -341,6 +341,11 @@ export interface ConfigOptions {
 		 */
 		title?: Resolvable<string>;
 		branding?: Branding;
+		/**
+		 * The order of the sidebar's groups (collections', globals' and panels' `admin.group`): the ones listed
+		 * come first, in this order; any other group follows, alphabetically. Default: all alphabetical.
+		 */
+		groupOrder?: string[];
 	};
 	media?: {
 		/**

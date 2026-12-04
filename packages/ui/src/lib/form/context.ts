@@ -1,6 +1,7 @@
 // The edit form's shared state, provided by the edit view and read by every field component.
 import { getContext, setContext } from 'svelte';
 import type { ClientCollection } from '@kitcms/core/client';
+import type { AdminClientConfig } from '../preview/types';
 
 export interface FormContext {
 	collection: ClientCollection;
@@ -11,6 +12,8 @@ export interface FormContext {
 	errors: Record<string, string>;
 	/** Top-level fields hidden by a server-side `admin.condition` (Decision 19). */
 	hidden: ReadonlySet<string>;
+	/** Custom field components from `kitcms.admin.ts`, by name (a field's `admin.component`). */
+	customFields?: AdminClientConfig['fields'];
 }
 
 const KEY = Symbol('kitcms-form');

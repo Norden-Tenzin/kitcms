@@ -223,6 +223,19 @@ function checkSlugFrom(fields: SanitizedField[], path: string): void {
 	}
 }
 
+/** Field types a custom admin component may edit: kitcms submits their value as one hidden input. */
+const CUSTOM_COMPONENT_TYPES = new Set(['json', 'text', 'textarea', 'email', 'number', 'select', 'date']);
+
+function checkCustomComponent(raw: Raw, path: string) {
+	const component: unknown = (raw.admin as Raw).component;
+	if (typeof component !== 'string' || !/^[A-Za-z][\w-]*$/.test(component)) {
+		throw new ConfigError(path, 'must be the name a component is registered under in kitcms.admin.ts (letters, digits, `-`, `_`).');
+	}
+	if (!CUSTOM_COMPONENT_TYPES.has(raw.type as string) || raw.hasMany === true) {
+		throw new ConfigError(path, `custom components edit json fields and single-value text, textarea, email, number, select and date fields, not "${String(raw.type)}"${raw.hasMany === true ? ' with hasMany' : ''}.`);
+	}
+}
+
 function sanitizeField(name: string, raw: Raw, path: string, ctx: Ctx): SanitizedField {
 	const type = raw.type as string;
 	if (raw.label !== undefined && typeof raw.label !== 'string') {
@@ -237,6 +250,7 @@ function sanitizeField(name: string, raw: Raw, path: string, ctx: Ctx): Sanitize
 		admin: isObject(raw.admin) ? { ...raw.admin } : {},
 		hooks: normalizeFieldHooks(raw.hooks),
 	};
+	if (out.admin.component !== undefined) checkCustomComponent(raw, `${path}.admin.component`);
 	if (raw.validate !== undefined) out.validate = raw.validate;
 	if (raw.access !== undefined) out.access = raw.access;
 	if (raw.defaultValue !== undefined) out.defaultValue = raw.defaultValue;
@@ -727,6 +741,14 @@ function sanitizeGlobal(raw: Raw, ctx: Ctx): SanitizedCollection {
 	return col;
 }
 
+function sanitizeGroupOrder(groupOrder: unknown): string[] {
+	if (groupOrder === undefined) return [];
+	if (!Array.isArray(groupOrder) || !groupOrder.every((group) => typeof group === 'string' && group.trim() !== '')) {
+		throw new ConfigError('admin.groupOrder', 'must be a list of group names.');
+	}
+	return groupOrder;
+}
+
 /** CSS color grammar for branding: hex, rgb()/rgba()/hsl()/hsla()/oklch()/oklab() with plain numeric args, or a named color. */
 const CSS_COLOR =
 	/^(#[0-9a-fA-F]{3,4}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([0-9.%\s,/+-]+(deg)?[0-9.%\s,/+-]*\)|[a-zA-Z]{3,30})$/;
@@ -1138,6 +1160,7 @@ export function sanitizeConfig(input: Config): SanitizedConfig {
 		admin: {
 			title: sanitizeTitle(config.admin?.title),
 			branding: sanitizeBranding(config.admin?.branding),
+			groupOrder: sanitizeGroupOrder(config.admin?.groupOrder),
 		},
 		media,
 		plugins,

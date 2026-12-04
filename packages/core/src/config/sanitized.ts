@@ -235,7 +235,7 @@ export interface SanitizedConfig {
 	/** Slug of the `auth: true` collection (added as `users` when the config has none). */
 	authCollection: string;
 	bindings: { db: string; bucket: string; email: string };
-	admin: { title: Resolvable<string>; branding: SanitizedBranding };
+	admin: { title: Resolvable<string>; branding: SanitizedBranding; groupOrder: string[] };
 	media: { publicUrl?: string };
 	/** Plugins that contribute server code (Decision 33), in config order. */
 	plugins: SanitizedPlugin[];

@@ -103,15 +103,33 @@
 		if (to && !navEl?.contains(to) && to !== menuBtn) navOpen = false;
 	}
 
-	// Nav grouped by `group`; ungrouped collections first.
+	// Nav grouped by `group`; ungrouped collections first. A global with a `group` joins that group, after
+	// its collections; globals without one are listed under "Globals".
+	interface GroupItem {
+		kind: 'collection' | 'global';
+		slug: string;
+		label: string;
+	}
 	const groups = $derived.by(() => {
 		if (!signed) return [];
-		const by: Record<string, Signed['nav']> = {};
-		for (const item of signed.nav) (by[item.group ?? ''] ??= []).push(item);
-		return Object.entries(by).sort(([a], [b]) =>
-			a === '' ? -1 : b === '' ? 1 : a.localeCompare(b),
-		);
+		const byGroup: Record<string, GroupItem[]> = {};
+		for (const item of signed.nav)
+			(byGroup[item.group ?? ''] ??= []).push({ kind: 'collection', slug: item.slug, label: item.label });
+		for (const item of signed.globals)
+			if (item.group)
+				(byGroup[item.group] ??= []).push({ kind: 'global', slug: item.slug, label: item.label });
+		return Object.entries(byGroup).sort(([groupA], [groupB]) => compareGroups(groupA, groupB));
 	});
+	// Ungrouped first, then `admin.groupOrder`'s groups in its order, then the rest alphabetically.
+	function compareGroups(groupA: string, groupB: string): number {
+		if (groupA === '' || groupB === '') return groupA === '' ? (groupB === '' ? 0 : -1) : 1;
+		const order = signed?.groupOrder ?? [];
+		const rankA = order.indexOf(groupA);
+		const rankB = order.indexOf(groupB);
+		if (rankA !== -1 || rankB !== -1) return rankA === -1 ? 1 : rankB === -1 ? -1 : rankA - rankB;
+		return groupA.localeCompare(groupB);
+	}
+	const ungroupedGlobals = $derived(signed ? signed.globals.filter((item) => !item.group) : []);
 	// Plugin panels: grouped by `group` (own section), ungrouped ones under "Plugins".
 	const panelGroups = $derived.by(() => {
 		if (!signed) return [];
@@ -156,19 +174,28 @@
 			sections.push({
 				key: `collections:${group}`,
 				heading: group,
-				links: items.map((item) => ({
-					key: item.slug,
-					label: item.label,
-					href: collectionHref(item.slug),
-					current: item.slug === activeSlug,
-				})),
+				links: items.map((item) =>
+					item.kind === 'global'
+						? {
+								key: `global:${item.slug}`,
+								label: item.label,
+								href: globalHref(item.slug),
+								current: item.slug === activeGlobal,
+							}
+						: {
+								key: item.slug,
+								label: item.label,
+								href: collectionHref(item.slug),
+								current: item.slug === activeSlug,
+							},
+				),
 			});
 		}
-		if (signed.globals.length > 0) {
+		if (ungroupedGlobals.length > 0) {
 			sections.push({
 				key: 'globals',
 				heading: 'Globals',
-				links: signed.globals.map((item) => ({
+				links: ungroupedGlobals.map((item) => ({
 					key: item.slug,
 					label: item.label,
 					href: globalHref(item.slug),
@@ -177,16 +204,16 @@
 			});
 		}
 		for (const [group, items] of panelGroups) {
-			sections.push({
-				key: `panels:${group}`,
-				heading: group,
-				links: items.map((item) => ({
-					key: `${item.plugin}/${item.id}`,
-					label: item.label,
-					href: panelHref(item.plugin, item.id),
-					current: `${item.plugin}/${item.id}` === activePanel,
-				})),
-			});
+			const links = items.map((item) => ({
+				key: `${item.plugin}/${item.id}`,
+				label: item.label,
+				href: panelHref(item.plugin, item.id),
+				current: `${item.plugin}/${item.id}` === activePanel,
+			}));
+			// A panel group named like a collection group (say "Site") joins it, so the heading shows once.
+			const sameGroup = sections.find((section) => section.key.startsWith('collections:') && section.heading === group);
+			if (sameGroup) sameGroup.links.push(...links);
+			else sections.push({ key: `panels:${group}`, heading: group, links });
 		}
 		return sections;
 	});

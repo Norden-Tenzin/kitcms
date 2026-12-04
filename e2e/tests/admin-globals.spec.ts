@@ -27,3 +27,14 @@ test('a global cannot be created or deleted from the admin', async ({ page }) =>
 	await page.goto('/admin/globals/site');
 	await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 });
+
+test('tabs show one panel at a time', async ({ page }) => {
+	await page.goto('/admin/globals/site');
+	await hydrated(page);
+	await expect(page.getByLabel('Site name')).toBeVisible();
+	await page.getByRole('tab', { name: 'Contact' }).click();
+	await expect(page.getByRole('tab', { name: 'Contact' })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByLabel('Site name')).toBeHidden();
+	await page.getByRole('tab', { name: 'General' }).click();
+	await expect(page.getByLabel('Site name')).toBeVisible();
+});

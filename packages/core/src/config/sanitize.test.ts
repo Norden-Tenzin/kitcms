@@ -69,6 +69,9 @@ describe('config defaults', () => {
 	it('rejects bad media url and admin.user', () => {
 		fails(() => sanitizeConfig({ ...cfg(page({})), media: { publicUrl: 'ftp://x' } }), 'media.publicUrl');
 		fails(() => sanitizeConfig({ ...cfg(page({})), admin: { user: 'pages' } }), 'admin.user');
+		fails(() => sanitizeConfig({ ...cfg(page({})), admin: { groupOrder: ['Content', ''] } }), 'admin.groupOrder');
+		expect(sanitizeConfig({ ...cfg(page({})), admin: { groupOrder: ['Content'] } }).admin.groupOrder).toEqual(['Content']);
+		expect(sanitizeConfig(cfg(page({}))).admin.groupOrder).toEqual([]);
 	});
 	it('rejects a non-auth users collection when no auth exists', () => {
 		fails(() => sanitize(collection({ slug: 'users', fields: {} })), 'collections.users', /auth: true/);
@@ -124,6 +127,20 @@ describe('field names', () => {
 	it('reserves upload and auth built-ins', () => {
 		fails(() => sanitize(collection({ slug: 'media', upload: true, fields: { filename: f.text() } })), 'collections.media.fields.filename');
 		fails(() => sanitize(collection({ slug: 'u', auth: true, fields: { email: f.text() } })), 'collections.u.fields.email');
+	});
+});
+
+describe('custom admin components', () => {
+	it('keeps the component name for the browser', () => {
+		const look = fieldsOf({ look: f.json({ admin: { component: 'lookEditor' } }) }).fields[0]!;
+		expect(look.admin.component).toBe('lookEditor');
+		const client = toClientConfig(sanitize(page({ look: f.json({ admin: { component: 'lookEditor' } }) })));
+		expect(client.collections.find((c) => c.slug === 'pages')!.fields[0]!.admin.component).toBe('lookEditor');
+	});
+	it('rejects a bad name and fields kitcms cannot submit as one value', () => {
+		fails(() => fieldsOf({ look: f.json({ admin: { component: 'not a name' } }) }), 'collections.pages.fields.look.admin.component');
+		fails(() => fieldsOf({ items: f.array({ fields: { label: f.text() }, admin: { component: 'list' } as never }) }), 'collections.pages.fields.items.admin.component', /not "array"/);
+		fails(() => fieldsOf({ tags: f.select({ options: ['a'], hasMany: true, admin: { component: 'tags' } }) }), 'collections.pages.fields.tags.admin.component', /hasMany/);
 	});
 });
 

@@ -68,6 +68,21 @@ body:has(.kitcms-admin) {
 	padding: 0.4rem 0.6rem;
 	min-height: 2.25rem;
 }
+/* A single-choice select draws its own chevron, inset like the text, instead of the browser's arrow that sits
+   against the border. */
+.kitcms-admin select.kc-input:not([multiple]) {
+	appearance: none;
+	padding-right: 2.25rem;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 0.75rem center;
+	background-size: 1rem;
+}
+@media (prefers-color-scheme: dark) {
+	.kitcms-admin select.kc-input:not([multiple]) {
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2398a2b3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+	}
+}
 .kitcms-admin textarea.kc-input {
 	min-height: 5rem;
 	resize: vertical;
