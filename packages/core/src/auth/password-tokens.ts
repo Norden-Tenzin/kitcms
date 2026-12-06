@@ -238,6 +238,22 @@ export async function sendInvite(
 	await sendLink(k, { email: user.email, name: user.name }, 'invite', opts.link(token), opts.title);
 }
 
+/**
+ * Emails a password-reset link (valid for one hour) to an existing user, for a trusted caller (the system API):
+ * no rate limit and no admin-access check, unlike "Forgot password". Throws `EmailNotConfiguredError` when email
+ * is off. Earlier links of the user stop working.
+ */
+export async function sendPasswordReset(
+	k: KitcmsInternals,
+	userId: string,
+	opts: { link: PasswordLink; title: string },
+): Promise<void> {
+	const user = await userById(k, userId);
+	if (!user || typeof user.email !== 'string') throw new ValidationError([{ path: 'id', message: 'Unknown user.' }]);
+	const token = await issuePasswordToken(k, userId, 'reset');
+	await sendLink(k, { email: user.email, name: user.name }, 'reset', opts.link(token), opts.title);
+}
+
 export type ResetRequestResult = 'done' | 'rate-limited' | 'email-off';
 
 /**
