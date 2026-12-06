@@ -82,6 +82,7 @@ async function createTestDb(cfg: typeof config): Promise<TestDb> {
 let tdb: TestDb;
 const sent: EmailMessageInput[] = [];
 let secret: string | undefined = TOKEN;
+let emailOn = true;
 
 function internals(): KitcmsInternals {
 	const db = createD1Adapter(config, tdb.d1);
@@ -96,7 +97,7 @@ function internals(): KitcmsInternals {
 		user: null,
 		cmsFor,
 		email: {
-			enabled: true,
+			enabled: emailOn,
 			send: async (m: EmailMessageInput) => {
 				sent.push(m);
 				return { messageId: null };
@@ -189,6 +190,37 @@ describe('users', () => {
 		expect((await call('users', { email: 'nope', name: '' })).status).toBe(400);
 		expect((await call('users', { email: 'a@b.co', name: 'A', origin: 'http://evil.test' })).status).toBe(400);
 		expect((await call('users', { email: 'a@b.co', name: 'A', invite: 'yes' })).status).toBe(400);
+	});
+
+	it('emails an existing user a reset link; nothing for an unknown email', async () => {
+		await call('users', { email: 'manager@hotel.test', name: 'Maya', invite: false });
+		sent.length = 0;
+		const r = await call('users/reset', { email: ' Manager@Hotel.test ', origin: 'https://www.hotel.test' });
+		expect(r).toMatchObject({ status: 200, body: { ok: true, sent: true } });
+		expect(sent).toHaveLength(1);
+		expect(sent[0]!.to).toBe('manager@hotel.test');
+		expect(sent[0]!.subject).toContain('Reset your password');
+		expect(sent[0]!.text).toContain('https://www.hotel.test/');
+		expect(sent[0]!.text).toContain('/reset-password?token=');
+
+		sent.length = 0;
+		expect((await call('users/reset', { email: 'nobody@hotel.test' })).body).toMatchObject({ ok: true, sent: false });
+		expect(sent).toHaveLength(0);
+	});
+
+	it('validates the reset body; 401 without the token', async () => {
+		expect((await call('users/reset', { email: 'nope' })).status).toBe(400);
+		expect((await call('users/reset', { email: 'a@b.co', origin: 'http://evil.test' })).status).toBe(400);
+		expect((await call('users/reset', { email: 'manager@hotel.test' }, null)).status).toBe(401);
+	});
+
+	it('409 for a reset when email is off', async () => {
+		emailOn = false;
+		try {
+			expect((await call('users/reset', { email: 'manager@hotel.test' })).status).toBe(409);
+		} finally {
+			emailOn = true;
+		}
 	});
 
 	it('404 for other paths', async () => {

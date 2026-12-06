@@ -4,7 +4,7 @@ description: Provision a deployment from a script with the token-protected seed 
 order: 6
 ---
 
-This page covers two HTTP endpoints that let a hosting platform fill a new kitcms deployment without a browser: run a seed and create the first admin.
+This page covers the HTTP endpoints that let a hosting platform fill a new kitcms deployment without a browser (run a seed, create the first admin) and help its users later (send a password reset).
 
 They are for one case: a platform that uploads one Worker per customer and then needs to put starter content in its database and invite the customer. If you run a single site, you do not need them. Use `kitcms seed` and `/admin/create-first-user` instead (see [Deploy and operate](./index.md)).
 
@@ -111,3 +111,28 @@ The call is idempotent, so a provisioning step that is retried is safe:
 - If the user exists without a password, a new invite goes out and earlier links stop working.
 
 Inviting needs [email](../auth/email.md) to be set up on the deployment. Without it the call fails after the user is created. Pass `"invite": false` to create the user only.
+
+## Send a password reset
+
+`POST /api/system/users/reset` emails an existing user a link to choose a new password, for example from a platform page where an owner helps a team member who forgot theirs:
+
+```sh
+curl -X POST https://customer.example.com/api/system/users/reset \
+  -H "Authorization: Bearer $KITCMS_SYSTEM_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "manager@example.com", "origin": "https://www.customer.example.com" }'
+```
+
+```json
+{ "ok": true, "sent": true }
+```
+
+| Field | Default | What it does |
+|---|---|---|
+| `email` | required | Lowercased. The user to send the link to. |
+| `origin` | the request's origin | The public `https://` origin the link points to, as for invites. |
+
+It sends the same email as the sign-in page's "Forgot password": the link works for one hour, and earlier links of the user stop working. Unlike that page it isn't rate limited and doesn't check the user's role, since only the trusted system can call it.
+
+- With no user for that email, nothing is sent (`sent: false`).
+- Without [email](../auth/email.md) set up on the deployment, it answers `409`.
