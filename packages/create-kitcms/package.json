@@ -1,6 +1,6 @@
 {
 	"name": "create-kitcms",
-	"version": "0.1.4",
+	"version": "0.1.5",
 	"description": "Scaffold a kitcms app: pnpm create kitcms",
 	"license": "MIT",
 	"repository": {
