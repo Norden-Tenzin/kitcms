@@ -1,5 +1,12 @@
 # @kitcms/ui
 
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [33e0c54]
+  - @kitcms/core@0.1.5
+
 ## 0.1.4
 
 ### Patch Changes
