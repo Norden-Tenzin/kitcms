@@ -9,6 +9,7 @@ import { toTableSpecs } from '../schema/tables';
 import { generateTypes } from './generate-types';
 import { findD1Binding, isNoSchemaChanges, normalizeDir } from './args';
 import { CliError, loadConfig } from './load-config';
+import { hasUnsafeRebuild, protectMigration, type Snapshot } from './protect';
 
 export interface Ctx {
 	root: string;
@@ -107,8 +108,78 @@ export async function migrateCreate(ctx: Ctx, name: string | undefined): Promise
 		// drizzle-kit can print an error and still exit 0.
 		throw new CliError(`drizzle-kit produced no migration:\n${output.trim()}`);
 	}
-	for (const f of created) ctx.log(`created ${MIGRATIONS_DIR}/${f}`);
+	for (const f of created) {
+		try {
+			protectFile(ctx.root, f);
+		} catch (e) {
+			removeMigration(ctx.root, f);
+			throw new CliError(`no migration was created: ${(e as Error).message}`);
+		}
+		ctx.log(`created ${MIGRATIONS_DIR}/${f}`);
+	}
 	ctx.log('Review the SQL before applying it: column/table renames appear as drop + add and would lose data.');
+}
+
+const readJson = <T>(file: string): T => JSON.parse(fs.readFileSync(file, 'utf8')) as T;
+interface Journal {
+	entries: { idx: number; tag: string }[];
+}
+const metaFile = (root: string, name: string) => path.join(root, MIGRATIONS_DIR, 'meta', name);
+const snapshotFile = (root: string, tag: string) => metaFile(root, `${tag.split('_')[0]}_snapshot.json`);
+
+/** Rewrites one migration file so table rebuilds keep their linked rows (./protect.ts). Returns whether it changed. */
+function protectFile(root: string, file: string): boolean {
+	const { entries } = readJson<Journal>(metaFile(root, '_journal.json'));
+	const at = entries.findIndex((e) => `${e.tag}.sql` === file);
+	if (at < 1) return false; // the first migration only creates tables
+	const full = path.join(root, MIGRATIONS_DIR, file);
+	const sql = fs.readFileSync(full, 'utf8');
+	const out = protectMigration(sql, readJson<Snapshot>(snapshotFile(root, entries[at - 1]!.tag)), readJson<Snapshot>(snapshotFile(root, entries[at]!.tag)));
+	if (out === sql) return false;
+	fs.writeFileSync(full, out);
+	return true;
+}
+
+/** Takes back a migration drizzle-kit just created: the SQL, its snapshot and its journal entry. */
+function removeMigration(root: string, file: string): void {
+	const journalPath = metaFile(root, '_journal.json');
+	const journal = readJson<Journal>(journalPath);
+	const tag = file.replace(/\.sql$/, '');
+	fs.rmSync(path.join(root, MIGRATIONS_DIR, file), { force: true });
+	fs.rmSync(snapshotFile(root, tag), { force: true });
+	journal.entries = journal.entries.filter((e) => e.tag !== tag);
+	fs.writeFileSync(journalPath, JSON.stringify(journal, null, 2));
+}
+
+/** `migrate:protect`: rewrites older migrations, made before kitcms did this itself. */
+export async function migrateProtect(ctx: Ctx): Promise<void> {
+	const unsafe = unsafeMigrations(ctx.root);
+	for (const f of unsafe) {
+		if (!protectFile(ctx.root, f)) throw new CliError(`${MIGRATIONS_DIR}/${f} could not be protected: it is not in migrations/meta/_journal.json.`);
+		ctx.log(`protected ${MIGRATIONS_DIR}/${f}`);
+	}
+	if (unsafe.length === 0) ctx.log('All migrations are safe.');
+}
+
+const unsafeMigrations = (root: string): string[] =>
+	listMigrations(root).filter((f) => hasUnsafeRebuild(fs.readFileSync(path.join(root, MIGRATIONS_DIR, f), 'utf8')));
+
+/** Refuses to apply a migration that would wipe rows linked to a rebuilt table. Already applied ones don't matter. */
+async function assertSafeToApply(ctx: Ctx): Promise<void> {
+	const unsafe = unsafeMigrations(ctx.root);
+	if (unsafe.length === 0) return;
+	const { config } = await loadConfig(ctx.root, ctx.configOption);
+	const w = resolveWrangler(ctx.root);
+	const res = spawnSync(w.cmd, [...w.args, 'd1', 'migrations', 'list', config.bindings.db, ctx.remote ? '--remote' : '--local'], { cwd: ctx.root, encoding: 'utf8' });
+	if (res.error || res.status !== 0) {
+		throw new CliError(`could not check which migrations are pending:\n${res.error?.message ?? `${res.stdout}${res.stderr}`.trim()}`);
+	}
+	const pending = unsafe.filter((f) => res.stdout.includes(f));
+	if (pending.length > 0) {
+		throw new CliError(
+			`refusing to migrate: ${pending.join(', ')} rebuilds a table, which on D1 also deletes the rows linked to it (passwords, sessions, versions) and clears relationships. Run \`kitcms migrate:protect\` to make it safe, review the SQL, then migrate again.`,
+		);
+	}
 }
 
 function resolveWrangler(root: string): { cmd: string; args: string[] } {
@@ -136,7 +207,10 @@ async function runWrangler(ctx: Ctx, sub: 'apply' | 'list'): Promise<void> {
 	if (code !== 0) throw new CliError(`wrangler exited with code ${code}`);
 }
 
-export const migrate = (ctx: Ctx) => runWrangler(ctx, 'apply');
+export async function migrate(ctx: Ctx): Promise<void> {
+	await assertSafeToApply(ctx);
+	await runWrangler(ctx, 'apply');
+}
 export const migrateStatus = (ctx: Ctx) => runWrangler(ctx, 'list');
 
 const WRANGLER_FILES = ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'];

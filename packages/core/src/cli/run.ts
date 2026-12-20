@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { USAGE, isCommand, parseArgs } from './args';
-import { generateSchema, generateTypesFile, info, migrate, migrateCreate, migrateStatus, type Ctx } from './commands';
+import { generateSchema, generateTypesFile, info, migrate, migrateCreate, migrateProtect, migrateStatus, type Ctx } from './commands';
 import { CliError } from './load-config';
 import { seed } from './seed';
 
@@ -41,6 +41,9 @@ export async function run(argv: string[], cwd: string, log: (m: string) => void 
 				break;
 			case 'migrate':
 				await migrate(ctx);
+				break;
+			case 'migrate:protect':
+				await migrateProtect(ctx);
 				break;
 			case 'migrate:status':
 				await migrateStatus(ctx);

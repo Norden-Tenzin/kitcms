@@ -11,7 +11,7 @@ export interface ParsedArgs {
 	unknown: string[];
 }
 
-export const COMMANDS = ['generate:schema', 'generate:types', 'migrate:create', 'migrate', 'migrate:status', 'seed', 'info'] as const;
+export const COMMANDS = ['generate:schema', 'generate:types', 'migrate:create', 'migrate', 'migrate:protect', 'migrate:status', 'seed', 'info'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export function isCommand(value: string | undefined): value is Command {
@@ -25,6 +25,7 @@ Commands:
   generate:types [--out <path>]  Write kitcms-types.d.ts (document types for @kitcms/client)
   migrate:create <name>    Generate schema, then create a SQL migration in ./migrations
   migrate [--remote]       Apply migrations with wrangler (local D1 by default)
+  migrate:protect          Make older migrations that rebuild a table keep the rows linked to it
   migrate:status [--remote]  List migrations with wrangler
   seed [--remote] [--seed <path>]  Run src/kitcms.seed.ts (idempotent) against local or remote D1/R2
   info                     Show config, collections, bindings and migrations_dir check
