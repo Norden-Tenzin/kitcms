@@ -1,10 +1,11 @@
 // Integration tests: real Better Auth + Drizzle + kitcms pipeline on a Miniflare D1.
 // SvelteKit-only modules are mocked; `sveltekitCookies` needs a request event, so the sign-in
 // success path is tested with an event whose `cookies.set` we capture.
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const events: { current: unknown } = { current: undefined };
-vi.mock('$app/env', () => ({ dev: true, building: false }));
+const app = vi.hoisted(() => ({ dev: true }));
+vi.mock('$app/env', () => ({ building: false, get dev() { return app.dev; } }));
 vi.mock('$app/paths', () => ({ base: '', resolve: (p: string) => p }));
 vi.mock('$app/server', () => ({
 	getRequestEvent: () => {
@@ -23,6 +24,7 @@ import { createD1Adapter } from '../db/d1';
 import { ForbiddenError } from '../errors';
 import type { KitcmsInternals } from '../sveltekit/index';
 import { resolveSession } from './module';
+import { setupState } from './setup-token';
 import {
 	countUsers,
 	createFirstAdmin,
@@ -141,6 +143,65 @@ describe('createFirstAdmin', () => {
 		await expect(createFirstAdmin(k, { name: 'A', email: 'a@b.co', password: 'short' })).rejects.toMatchObject({
 			code: 'INVALID',
 		});
+	});
+});
+
+describe('the setup token', () => {
+	const TOKEN = 'a-long-setup-token-1';
+	const person = { name: 'Ada', email: 'ada@example.com', password: 'correct horse' };
+	const withEnv = async (secret: string | undefined, required: boolean, fn: (k: KitcmsInternals) => Promise<void>) => {
+		const fresh = await createTestDb(config);
+		const before = tdb;
+		tdb = fresh;
+		try {
+			const k = internals(null);
+			await fn({ ...k, env: { ...k.env, KITCMS_SETUP_TOKEN: secret }, config: { ...config, admin: { ...config.admin, requireSetupToken: required } } });
+		} finally {
+			tdb = before;
+			await fresh.dispose();
+		}
+	};
+
+	it('refuses a missing or wrong token and creates nobody, then takes the right one', () =>
+		withEnv(TOKEN, false, async (k) => {
+			for (const setupToken of [undefined, '', TOKEN.slice(0, -1), `${TOKEN}x`]) {
+				await expect(createFirstAdmin(k, { ...person, setupToken, ip: '1.1.1.1' })).rejects.toMatchObject({ code: 'SETUP_TOKEN' });
+			}
+			expect(await countUsers(k)).toBe(0);
+			await createFirstAdmin(k, { ...person, setupToken: ` ${TOKEN} `, ip: '1.1.1.1' });
+			expect(await countUsers(k)).toBe(1);
+			await expect(createFirstAdmin(k, { ...person, email: 'eve@x.co', setupToken: TOKEN, ip: '2.2.2.2' })).rejects.toMatchObject({ code: 'USERS_EXIST' });
+		}));
+
+	it('limits guesses per address', () =>
+		withEnv(TOKEN, false, async (k) => {
+			for (let i = 0; i < 5; i++) await expect(createFirstAdmin(k, { ...person, setupToken: `guess${i}`, ip: '3.3.3.3' })).rejects.toMatchObject({ code: 'SETUP_TOKEN' });
+			await expect(createFirstAdmin(k, { ...person, setupToken: TOKEN, ip: '3.3.3.3' })).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+			await createFirstAdmin(k, { ...person, setupToken: TOKEN, ip: '4.4.4.4' });
+		}));
+
+	it('required: refuses without a usable secret, whatever is sent', async () => {
+		app.dev = false;
+		onTestFinished(() => void (app.dev = true));
+		for (const secret of [undefined, '   ', 'short']) {
+			await withEnv(secret, true, async (k) => {
+				for (const setupToken of [undefined, '', 'short']) {
+					await expect(createFirstAdmin(k, { ...person, setupToken, ip: '5.5.5.5' })).rejects.toMatchObject({ code: 'SETUP_TOKEN' });
+				}
+				expect(await countUsers(k)).toBe(0);
+			});
+		}
+	});
+
+	it('states', () => {
+		const state = (secret: unknown, requireSetupToken: boolean, dev = false) =>
+			setupState({ env: { KITCMS_SETUP_TOKEN: secret }, config: { ...config, admin: { ...config.admin, requireSetupToken } } }, dev);
+		expect(state(undefined, false)).toBe('open');
+		expect(state(undefined, true)).toBe('missing');
+		expect(state(undefined, true, true)).toBe('open');
+		expect(state('short', false)).toBe('missing');
+		expect(state(TOKEN, false)).toBe('token');
+		expect(state(TOKEN, true, true)).toBe('token');
 	});
 });
 

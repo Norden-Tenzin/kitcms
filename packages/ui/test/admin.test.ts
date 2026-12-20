@@ -284,6 +284,16 @@ describe('admin branding (SSR smoke)', () => {
 		expect(first.body).toMatch(logo);
 	});
 
+	it('asks for the setup token only when there is one, and shows no form while it is missing', () => {
+		const first = (setup?: 'open' | 'token' | 'missing') =>
+			render(Admin, { props: { data: { title: 'T', branding: { colors: {} }, route: { view: 'create-first-user' }, setup } as AdminData } }).body;
+		expect(first()).not.toContain('setupToken');
+		expect(first('open')).not.toContain('setupToken');
+		expect(first('token')).toContain('name="setupToken"');
+		expect(first('missing')).not.toContain('<form');
+		expect(first('missing')).toContain('KITCMS_SETUP_TOKEN');
+	});
+
 	it('shows no logo on the login page without branding', () => {
 		const login = render(Admin, {
 			props: { data: { title: 'Test admin', branding: { colors: {} }, route: { view: 'login' } } as AdminData },

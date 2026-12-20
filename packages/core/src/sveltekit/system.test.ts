@@ -28,7 +28,8 @@ import { createD1Adapter } from '../db/d1';
 import type { KitcmsInternals } from '../sveltekit/index';
 import type { EmailMessageInput } from '../config/plugin';
 import { defineSeed } from '../seed';
-import { handleSystem, tokensEqual } from './system';
+import { tokensEqual } from '../auth/tokens-equal';
+import { handleSystem } from './system';
 
 const TOKEN = 'a-long-random-system-token-0123456789abcdef';
 const config = sanitizeConfig(

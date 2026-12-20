@@ -1169,6 +1169,7 @@ export function sanitizeConfig(input: Config): SanitizedConfig {
 			title: sanitizeTitle(config.admin?.title),
 			branding: sanitizeBranding(config.admin?.branding),
 			groupOrder: sanitizeGroupOrder(config.admin?.groupOrder),
+			requireSetupToken: sanitizeRequireSetupToken(config.admin?.requireSetupToken),
 		},
 		media,
 		plugins,
@@ -1176,6 +1177,12 @@ export function sanitizeConfig(input: Config): SanitizedConfig {
 		email: sanitizeEmailConfig(config.email),
 		system: sanitizeSystem(config.system),
 	};
+}
+
+/** Strict: a typo must not leave the first admin open to anyone. */
+function sanitizeRequireSetupToken(raw: unknown): boolean {
+	if (raw !== undefined && typeof raw !== 'boolean') throw new ConfigError('admin.requireSetupToken', 'must be `true` or `false`.');
+	return raw ?? false;
 }
 
 function sanitizeSystem(raw: unknown): SanitizedConfig['system'] {

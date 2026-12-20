@@ -342,6 +342,12 @@ export interface ConfigOptions {
 		 * empty value the admin shows `'kitcms'`.
 		 */
 		title?: Resolvable<string>;
+		/**
+		 * Refuse to create the first admin until the Worker secret `KITCMS_SETUP_TOKEN` (16 characters or
+		 * more) is set. The form asks for that token whenever the secret exists, also without this option.
+		 * Use it when the site is public before you have opened it. Ignored in `vite dev`. Default `false`.
+		 */
+		requireSetupToken?: boolean;
 		branding?: Branding;
 		/**
 		 * The order of the sidebar's groups (collections', globals' and panels' `admin.group`): the ones listed

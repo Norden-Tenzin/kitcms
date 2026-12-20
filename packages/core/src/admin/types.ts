@@ -102,7 +102,11 @@ export interface ListQuery {
 /** What the admin `load` returns, discriminated by `route.view`. */
 export type AdminData =
 	| (Base & { route: { view: 'login' }; /** Email is set up, so "forgot password" can work. */ emailEnabled?: boolean })
-	| (Base & { route: { view: 'create-first-user' } })
+	| (Base & {
+			route: { view: 'create-first-user' };
+			/** `token`: ask for the setup token. `missing`: it must be set first, so there is no form. */
+			setup?: 'open' | 'token' | 'missing';
+	  })
 	| (Base & { route: { view: 'forgot-password' }; emailEnabled: boolean })
 	| (Base & {
 			route: { view: 'reset-password' };

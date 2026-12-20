@@ -12,6 +12,7 @@
 // not required (callers are servers). Every call is idempotent: a retried provisioning step creates
 // nothing twice.
 import type { RequestEvent } from '@sveltejs/kit';
+import { tokensEqual } from '../auth/tokens-equal';
 import { createSeedContext, type SeedFn } from '../seed';
 import { isKitcmsError, ValidationError } from '../errors';
 import type { KitcmsInternals } from './index';
@@ -24,18 +25,6 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function json(data: unknown, status = 200): Response {
 	return Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
-}
-
-const enc = new TextEncoder();
-
-/** Constant-time equality of two strings (compares SHA-256 digests, so lengths don't leak either). */
-export async function tokensEqual(a: string, b: string): Promise<boolean> {
-	const [da, db] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(a)), crypto.subtle.digest('SHA-256', enc.encode(b))]);
-	const x = new Uint8Array(da);
-	const y = new Uint8Array(db);
-	let diff = 0;
-	for (let i = 0; i < x.length; i++) diff |= x[i]! ^ y[i]!;
-	return diff === 0;
 }
 
 /** `null` when the caller is the trusted system; otherwise the response to send. */

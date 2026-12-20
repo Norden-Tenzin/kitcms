@@ -327,7 +327,7 @@
 			link={as('reset-password')?.link ?? null}
 		/>
 	{:else if data.route.view === 'create-first-user'}
-		<FirstUser title={data.title} logo={data.branding.logo} message={form?.message} />
+		<FirstUser title={data.title} logo={data.branding.logo} message={form?.message} setup={as('create-first-user')?.setup} />
 	{:else if signed}
 		<div class="shell" data-collapsed={sidebarCollapsed}>
 			{#if navOpen}

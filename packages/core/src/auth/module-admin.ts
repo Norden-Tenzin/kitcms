@@ -73,14 +73,14 @@ export async function signIn(
 
 export async function createFirstAdmin(
 	k: KitcmsInternals,
-	input: { name: string; email: string; password: string },
+	input: { name: string; email: string; password: string; setupToken?: string; ip?: string | null },
 ): Promise<Result> {
 	try {
 		await createFirst(k, input);
 		return { ok: true };
 	} catch (err) {
 		if (err instanceof FirstUserError) {
-			return { ok: false, status: err.code === 'INVALID' ? 400 : 403, message: err.message };
+			return { ok: false, status: err.code === 'INVALID' ? 400 : err.code === 'RATE_LIMITED' ? 429 : 403, message: err.message };
 		}
 		throw err;
 	}

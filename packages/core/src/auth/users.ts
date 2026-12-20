@@ -1,6 +1,7 @@
 // User and credential management on top of Better Auth's internal adapter (plan §4.7).
 // Security-critical. Users are created through the kitcms pipeline (validation + hooks run) and then
 // linked to a `credential` account holding the Better Auth password hash. There is no public sign-up.
+import { dev } from '$app/env';
 import { getRequestEvent } from '$app/server';
 import { drizzle } from 'drizzle-orm/d1';
 import { isAdmin } from '../access/engine';
@@ -10,8 +11,9 @@ import { getTables } from '../schema/drizzle';
 import { AUTH_TABLES } from '../schema/spec';
 import type { KitcmsInternals } from '../sveltekit/index';
 import { getAuth, getD1 } from './better-auth';
-import { checkSignInRateLimit, consume, normalizeEmail, type AuthDb, type RateRule } from './rate-limit';
+import { checkSignInRateLimit, consume, ipBucket, normalizeEmail, type AuthDb, type RateRule } from './rate-limit';
 import { toKitcmsUser } from './session';
+import { isSetupToken, setupState, SETUP_TOKEN_RULE } from './setup-token';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -56,7 +58,7 @@ async function rollbackUser(k: KitcmsInternals, ctx: Ctx, id: string): Promise<v
 
 export class FirstUserError extends Error {
 	constructor(
-		readonly code: 'USERS_EXIST' | 'INVALID' | 'RACE',
+		readonly code: 'USERS_EXIST' | 'INVALID' | 'RACE' | 'SETUP_TOKEN' | 'RATE_LIMITED',
 		message: string,
 	) {
 		super(message);
@@ -64,16 +66,31 @@ export class FirstUserError extends Error {
 	}
 }
 
+async function checkSetupToken(k: KitcmsInternals, given: string | undefined, ip: string | null): Promise<void> {
+	const state = setupState(k, dev);
+	if (state === 'open') return;
+	if (state === 'missing') throw new FirstUserError('SETUP_TOKEN', 'This site has no valid setup token yet.');
+	const limit = await consume(
+		authDb(k),
+		getTables(k.config)[AUTH_TABLES.rateLimit]!,
+		`kitcms:setup:ip:${ip ? ipBucket(ip) : 'none'}`,
+		SETUP_TOKEN_RULE,
+	);
+	if (!limit.allowed) throw new FirstUserError('RATE_LIMITED', 'Too many attempts. Wait a minute and try again.');
+	if (!(await isSetupToken(k.env, given))) throw new FirstUserError('SETUP_TOKEN', 'The setup token is not correct.');
+}
+
 /**
- * Creates the first admin. Re-checks "zero users" itself (the caller's check is not trusted), creates
+ * Creates the first admin. Checks the setup token (./setup-token.ts) before anything else. Re-checks "zero users" itself (the caller's check is not trusted), creates
  * the row through the kitcms pipeline as a trusted system write (validation and hooks run), links the
  * credential account, and undoes its own insert if a concurrent request also created a user (D1 has no
  * interactive transactions; on a race both requests roll back and fail, which is the safe outcome).
  */
 export async function createFirstAdmin(
 	k: KitcmsInternals,
-	input: { name: string; email: string; password: string },
+	input: { name: string; email: string; password: string; setupToken?: string; ip?: string | null },
 ): Promise<void> {
+	await checkSetupToken(k, input.setupToken, input.ip ?? null);
 	const ctx = await authContext(k);
 	const email = normalizeEmail(String(input.email ?? ''));
 	const name = String(input.name ?? '').trim();

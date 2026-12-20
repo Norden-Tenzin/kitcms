@@ -9,6 +9,7 @@
 // - Content operations go through the Local API acting as the signed-in user (source `admin`):
 //   collection + field access, hooks and validation all apply. The admin never uses overrideAccess.
 
+import { dev } from '$app/env';
 import { resolve } from '$app/paths';
 import { error, fail, redirect, type Actions, type RequestEvent } from '@sveltejs/kit';
 import { adminAccess, collectionAccess } from '../access/engine';
@@ -32,6 +33,7 @@ import type { ClientCollection, ClientConfig, SanitizedCollection, SanitizedConf
 import { toClientConfig } from '../config/sanitize';
 import { adminTitle } from './title';
 import { liveRoom } from '../live/server';
+import { setupState } from '../auth/setup-token';
 import { passwordLink } from './password-link';
 import { isReadOnly } from '../runtime';
 import type { WhereInput } from '../config/where';
@@ -272,7 +274,7 @@ const loadView = async (event: RequestEvent): Promise<AdminData> => {
 	const title = await adminTitle(k);
 	const branding = k.config.admin.branding;
 	if (route.view === 'login') return { route, title, branding, emailEnabled: k.email.enabled };
-	if (route.view === 'create-first-user') return { route, title, branding };
+	if (route.view === 'create-first-user') return { route, title, branding, setup: setupState(k, dev) };
 	if (route.view === 'forgot-password') return { route, title, branding, emailEnabled: k.email.enabled };
 	if (route.view === 'reset-password') {
 		const token = (event.url.searchParams.get('token') ?? '').slice(0, 100);
@@ -621,7 +623,13 @@ export const actions: Actions = {
 		const { createFirstAdmin, signIn } = await auth();
 		const email = formString(form, 'email');
 		const password = formString(form, 'password');
-		const created = await createFirstAdmin(k, { name: formString(form, 'name'), email, password });
+		const created = await createFirstAdmin(k, {
+			name: formString(form, 'name'),
+			email,
+			password,
+			setupToken: formString(form, 'setupToken'),
+			ip: event.request.headers.get('cf-connecting-ip'),
+		});
 		if (!created.ok) return fail(created.status, { message: created.message } satisfies AdminActionData);
 		const signedIn = await signIn(k, { email, password, headers: event.request.headers });
 		redirect(303, adminUrl(signedIn.ok ? '' : 'login'));
