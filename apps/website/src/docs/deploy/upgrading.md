@@ -41,11 +41,12 @@ The full promise is in the [semver and upgrade policy](../reference/semver.md).
 ## From 0.1 to 0.2
 
 1. Bump the packages, then run `pnpm exec kitcms migrate:protect` and review the SQL files it changes. It makes older migrations keep linked data such as passwords and versions. Never apply a migration with a `DROP TABLE` made by an older kitcms without this step.
-2. Run `pnpm db:generate upgrade`. It replaces one index on each collection with drafts, so published lists stop reading the whole table. No data changes.
-3. Search your code for `update(` and `updateGlobal(` on collections and globals with drafts. They no longer publish. Add `{ publish: true }` where you mean to publish.
-4. If you clear nested fields by leaving them out of an update, send `null` instead.
-5. If members without admin access read drafts in your app, use `overrideAccess` in trusted server code.
-6. If you render links that editors type, pass them through `safeHref` from `@kitcms/core/richtext`, which drops `javascript:` links. The website template does this in `src/lib/Link.svelte`.
+2. Run `pnpm db:generate upgrade`. It replaces one index on each collection with drafts, so published lists stop reading the whole table, and adds the `editorColor` column to your users. No data changes.
+3. Add live editing to `wrangler.jsonc`, as shown in [Live editing](../configuration/live-editing.md). Without it the admin works, but people don't see each other.
+4. Search your code for `update(` and `updateGlobal(` on collections and globals with drafts. They no longer publish. Add `{ publish: true }` where you mean to publish.
+5. If you clear nested fields by leaving them out of an update, send `null` instead.
+6. If members without admin access read drafts in your app, use `overrideAccess` in trusted server code.
+7. If you render links that editors type, pass them through `safeHref` from `@kitcms/core/richtext`, which drops `javascript:` links. The website template does this in `src/lib/Link.svelte`.
 
 ## Before 1.0
 

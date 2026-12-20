@@ -1,7 +1,7 @@
 ---
 title: Per-request values
 description: Make a few config values functions of the Worker env and the site's content, so one build can serve many deployments.
-order: 10
+order: 11
 ---
 
 This page covers config values that can be a function instead of a constant: which ones, what the function receives and when it runs.

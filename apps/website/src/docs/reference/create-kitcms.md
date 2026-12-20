@@ -50,7 +50,7 @@ If a step fails, the scaffolder says what to run by hand and carries on.
 | `blank` | The admin, a `media` upload collection and a `pages` collection with a draft/published `status`. |
 | `website` | Pages made of blocks with live preview and drafts, a blog with tags, a team collection you can reorder, locked legal pages, a `site` global, seed content and Cloudflare image transformations. Run `pnpm kitcms seed` after scaffolding. |
 
-Both include the generated admin and API routes, `src/kitcms.rpc.ts` and `wrangler.jsonc` with D1 (`DB`), R2 (`BUCKET`) and Smart Placement.
+Both include the generated admin and API routes, `src/kitcms.rpc.ts` and `wrangler.jsonc` with D1 (`DB`), R2 (`BUCKET`), live editing (`KITCMS_LIVE`) and Smart Placement.
 
 ## Non-interactive use
 

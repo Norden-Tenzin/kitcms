@@ -14,6 +14,7 @@ export default [
 	"/docs/configuration/orderable-and-locked",
 	"/docs/configuration/drafts-and-versions",
 	"/docs/configuration/live-preview",
+	"/docs/configuration/live-editing",
 	"/docs/configuration/admin-branding",
 	"/docs/configuration/per-request-values",
 	"/docs/access",

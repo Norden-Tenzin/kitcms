@@ -25,6 +25,7 @@ kitcms is a CMS that installs into a SvelteKit app and runs only on **Cloudflare
 - An admin with list and edit views, drag-and-drop ordering, drafts, version history and live preview.
 - Fields from `text` to `blocks` and rich text, with access rules and hooks at every level.
 - R2 uploads with a media library.
+- [Live editing](../configuration/live-editing.md): see who is online and edit the same page together.
 - Email and password sign-in through Better Auth, with a first-user setup screen.
 - A `kitcms` CLI for migrations, seeding and generated types.
 - Plugins for SEO, contact forms and plan-based add-ons.

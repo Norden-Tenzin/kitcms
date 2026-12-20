@@ -22,7 +22,7 @@ my-site/
       (kitcms)/api/         generated API route
   migrations/               SQL migrations (created by kitcms)
   drizzle/schema.ts         generated Drizzle schema (created by kitcms)
-  wrangler.jsonc            Worker, D1 and R2 bindings
+  wrangler.jsonc            Worker, D1, R2 and live editing bindings
   vite.config.ts            SvelteKit plus the kitcms Vite plugin
   .dev.vars                 local secrets (not committed)
 ```

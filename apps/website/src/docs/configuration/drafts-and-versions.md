@@ -60,6 +60,8 @@ For a page that renders for the public, you do not need to filter on `_status`. 
 
 With autosave on, the admin saves the form as a draft after you stop typing. It updates the latest autosave version in place instead of adding a new one each time, so autosave does not fill your history. In code, pass `autosave: true` together with `draft: true` to get the same behavior. `autosave` without `draft` is rejected.
 
+When several people edit the same document, each person's admin saves only what that person changed. See [Live editing](./live-editing.md).
+
 ## History and restore
 
 In the admin, every document with versions has a Versions view that lists its snapshots and restores one. In code:

@@ -47,7 +47,7 @@ At most one collection may set `auth: true`. It always has these fields:
 | `role` | A `select`. Built in: `admin` and `editor`, default `editor`. |
 | `emailVerified`, `image` | Hidden in the admin. |
 
-The names `email`, `name`, `emailVerified` and `image` are reserved.
+The names `email`, `name`, `emailVerified`, `image` and `editorColor` are reserved.
 
 ## Roles
 

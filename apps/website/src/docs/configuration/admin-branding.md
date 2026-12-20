@@ -1,7 +1,7 @@
 ---
 title: Admin branding
 description: Set the admin title, logo and accent colours.
-order: 9
+order: 10
 ---
 
 This page shows how to put your own name, logo and colours on the admin.
