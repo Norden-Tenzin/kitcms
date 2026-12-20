@@ -2,7 +2,7 @@
 
 **Docs:** [kitcms.dev/docs/getting-started](https://kitcms.dev/docs/getting-started)
 
-A [kitcms](https://kitcms.dev) website: SvelteKit + Cloudflare Workers + D1 + R2. A generic small business / studio site with pages built from blocks, a blog, a team page, legal pages and site settings.
+A [kitcms](https://kitcms.dev) website: SvelteKit + Cloudflare Workers, D1, R2 and Durable Objects. A generic small business / studio site with pages built from blocks, a blog, a team page, legal pages and site settings.
 
 > **Requires the Workers Paid plan to deploy.** Password hashing exceeds the Free plan's CPU limit.
 
@@ -93,7 +93,7 @@ Two features need your own domain on Cloudflare and do nothing on `*.workers.dev
 
 1. Create the resources if you have not (`wrangler d1 create __DB_NAME__`, `wrangler r2 bucket create __BUCKET_NAME__`) and put the D1 `database_id` into `wrangler.jsonc`.
 2. `pnpm db:migrate:remote`
-3. `pnpm exec wrangler secret put BETTER_AUTH_SECRET`
+3. `pnpm exec wrangler secret put BETTER_AUTH_SECRET` and `pnpm exec wrangler secret put KITCMS_SETUP_TOKEN` (16+ random characters: `/admin` asks for it once, so nobody else can claim the new site)
 4. For `pnpm db:seed:remote`, add `"remote": true` to the `d1_databases` entry in `wrangler.jsonc` temporarily (so the seed reaches the real database), then remove it.
 5. `pnpm run deploy`
 

@@ -30,7 +30,7 @@ my-site/
 ### Files you edit
 
 - **`src/kitcms.config.ts`** is the only place the schema exists. See [Configuration](../configuration/index.md).
-- **`src/kitcms.admin.ts`** registers live preview components. They run in the browser, which is why they are not in the config. See [Live preview](../configuration/live-preview.md).
+- **`src/kitcms.admin.ts`** registers live preview components and [your own field editors](../configuration/fields.md#custom-field-components). They run in the browser, which is why they are not in the config. See [Live preview](../configuration/live-preview.md).
 - **`src/routes/`** is your site. Load content with `locals.cms` in `+page.server.ts` files.
 - **`wrangler.jsonc`** holds the bindings. Keep the binding names `DB` and `BUCKET`, or set `bindings` in the config to match your names.
 
@@ -85,12 +85,12 @@ SvelteKit 3 keeps its config in `vite.config.ts`. There is no `svelte.config.js`
 
 | Script | Runs |
 |---|---|
-| `pnpm dev` | The dev server with local D1 and R2. |
+| `pnpm dev` | The dev server with local D1, R2 and live editing. |
 | `pnpm preview` | `pnpm build && wrangler dev`: the built Worker under workerd, like production. |
 | `pnpm db:generate <name>` | `kitcms migrate:create <name>` |
 | `pnpm db:migrate` | `kitcms migrate` on the local D1. Add `--remote` for production. |
 | `pnpm types` | `kitcms generate:types` |
-| `pnpm run deploy` | `wrangler deploy` |
+| `pnpm run deploy` | `pnpm build && wrangler deploy` |
 | `pnpm check` | `svelte-check` |
 
 ## The website template

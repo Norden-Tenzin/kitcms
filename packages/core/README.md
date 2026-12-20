@@ -200,4 +200,4 @@ Options:
 - Workers Paid is required. Password hashing (scrypt) uses more CPU than the free plan allows.
 - Don't set `declaration` in the app's tsconfig. With large configs `declaration: true` fails with TS7056.
 
-Status: pre-release (0.x), Cloudflare Workers + D1 + R2 only.
+Status: pre-release (0.x), Cloudflare only (Workers, D1, R2, Durable Objects).

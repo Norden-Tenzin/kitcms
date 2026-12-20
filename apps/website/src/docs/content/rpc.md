@@ -6,7 +6,7 @@ order: 4
 
 This page shows how to expose your kitcms app to other Workers and call it with `@kitcms/client`.
 
-In a headless setup, kitcms runs in one Worker (the admin, D1, R2) and your site or other services run in other Workers. They call kitcms over a **Service Binding**: a direct Worker-to-Worker call inside Cloudflare, with no public URL and no HTTP round trip through the internet.
+In a headless setup, kitcms runs in one Worker (the admin, D1, R2 and the Durable Object for live editing) and your site or other services run in other Workers. They call kitcms over a **Service Binding**: a direct Worker-to-Worker call inside Cloudflare, with no public URL and no HTTP round trip through the internet.
 
 ## 1. Expose the entrypoint
 
@@ -95,10 +95,13 @@ Writes are **system only**. Without `{ as: 'system' }` they fail with `FORBIDDEN
 const page = await cms.create('pages', { title: 'Hello' }, { as: 'system' });
 await cms.update('pages', page.id, { title: 'Hi' }, { as: 'system', draft: true });
 await cms.move('pages', page.id, { after: otherId }, { as: 'system' });
+await cms.update('pages', page.id, { title: 'Hi' }, { as: 'system', publish: true });
 await cms.unpublish('pages', page.id, { as: 'system' });
 await cms.delete('pages', page.id, { as: 'system' });
 await cms.updateGlobal('site', { siteName: 'Acme' }, { as: 'system' });
 ```
+
+On collections with drafts, an update goes live together with the pending draft only with `publish: true`. `ifUnchangedSince` refuses a stale write, as in the [Local API](./local-api.md#writes).
 
 ### Why the options are whitelisted
 

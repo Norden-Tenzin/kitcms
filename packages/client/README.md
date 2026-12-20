@@ -84,4 +84,4 @@ await cms.updateGlobal('site', { siteName: 'Dzongla' }, { as: 'system' });
 - Under `vite dev`, the CMS RPC entrypoint is not served, and a running dev server shadows it for consumers. To test a consumer, run the CMS with `pnpm preview` (`wrangler dev`).
 - Set `media.publicUrl` in the CMS config. Without it, media URLs are relative (`/api/media/...`), which a headless consumer can't use.
 
-Status: pre-release (0.x), Cloudflare Workers + D1 + R2 only.
+Status: pre-release (0.x), Cloudflare only (Workers, D1, R2, Durable Objects).

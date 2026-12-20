@@ -50,10 +50,10 @@ Each global is stored in one single-row table named `_global_<slug>`, and runs t
 
 ```ts
 const site = await locals.cms.findGlobal('site');
-await locals.cms.updateGlobal('site', { tagline: 'Hello' });
+await locals.cms.updateGlobal('site', { tagline: 'Hello' }, { publish: true });
 ```
 
-`findGlobal` never returns `null`. A global that was never saved returns its default values. `updateGlobal` creates the row on the first save. `createdAt` and `updatedAt` are missing until then.
+`findGlobal` never returns `null`. A global that was never saved returns its default values. `updateGlobal` creates the row on the first save. This global has drafts, so `publish: true` makes the change live together with any pending draft. Without it, only a global that is already published changes live. `createdAt` and `updatedAt` are missing until then.
 
 In the admin, globals appear in the navigation and open at `/admin/globals/<slug>`.
 

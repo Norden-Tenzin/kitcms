@@ -52,9 +52,12 @@ pnpm exec kitcms migrate --remote
 
 ```sh
 pnpm exec wrangler secret put BETTER_AUTH_SECRET
+pnpm exec wrangler secret put KITCMS_SETUP_TOKEN
 ```
 
-Wrangler asks for the value. Use a random string of at least 32 characters, for example the output of `openssl rand -base64 32`. It signs sessions, and the Worker throws on sign-in without it. Keep it secret, and keep it the same across deploys: changing it signs everyone out.
+`KITCMS_SETUP_TOKEN` is optional but recommended: the first admin can then only be created by someone who knows it. Use at least 16 random characters and keep a copy.
+
+For `BETTER_AUTH_SECRET`, wrangler asks for the value. Use a random string of at least 32 characters, for example the output of `openssl rand -base64 32`. It signs sessions, and the Worker throws on sign-in without it. Keep it secret, and keep it the same across deploys: changing it signs everyone out.
 
 Locally, the secret lives in `.dev.vars`, which the scaffolder creates and `.gitignore` excludes.
 
@@ -86,9 +89,7 @@ The seed runs with `overrideAccess`, so it can create documents in locked collec
 
 ## 6. Create the first admin
 
-Create your admin account right after the first deploy. Until a user exists, `/admin/create-first-user` is open to anyone.
-
-Open `/admin` on your deployed URL and fill in the form. Once one user exists, that page redirects to sign-in and creates nothing. See [Auth and users](../auth/index.md).
+Open `/admin` on your deployed URL and fill in the form, with your setup token if you set one. Without a token, do this right after the first deploy: until a user exists, anyone who finds the page can become the admin. Once one user exists, that page redirects to sign-in and creates nothing. See [Auth and users](../auth/index.md).
 
 Do this before you attach a custom domain or share the URL.
 

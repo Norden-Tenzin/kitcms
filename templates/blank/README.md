@@ -2,7 +2,7 @@
 
 **Docs:** [kitcms.dev/docs/getting-started](https://kitcms.dev/docs/getting-started)
 
-A [kitcms](https://kitcms.dev) app: SvelteKit + Cloudflare Workers + D1 + R2.
+A [kitcms](https://kitcms.dev) app: SvelteKit + Cloudflare Workers, D1, R2 and Durable Objects.
 
 > **Requires the Workers Paid plan to deploy.** Password hashing exceeds the Free plan's CPU limit.
 
@@ -30,7 +30,7 @@ The schema is code: edit `src/kitcms.config.ts`, then `pnpm db:generate <name>` 
 
 1. Create the resources if you have not (`wrangler d1 create __DB_NAME__`, `wrangler r2 bucket create __BUCKET_NAME__`) and put the D1 `database_id` into `wrangler.jsonc`.
 2. `pnpm exec kitcms migrate --remote`
-3. `pnpm exec wrangler secret put BETTER_AUTH_SECRET`
+3. `pnpm exec wrangler secret put BETTER_AUTH_SECRET` and `pnpm exec wrangler secret put KITCMS_SETUP_TOKEN` (16+ random characters: `/admin` asks for it once, so nobody else can claim the new site)
 4. `pnpm run deploy`
 
 `wrangler.jsonc` enables Smart Placement (the Worker runs near the D1 primary when that is faster). D1 read replication is optional and needs no code changes: turn it on in the Cloudflare dashboard (D1 → your database → Settings → Read replication). Visitors then read from the nearest replica, and signed-in editors still see their own saves. See the `@kitcms/core` README.

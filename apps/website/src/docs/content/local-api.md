@@ -147,10 +147,12 @@ Operations throw errors that extend `KitcmsError`, each with a `code` and an HTT
 | `ForbiddenError` | An access rule denied the operation. | 403 |
 | `UnauthorizedError` | The caller must sign in. | 401 |
 | `NotFoundError` | The document does not exist (`update`, `move`, `delete`). | 404 |
+| `ReadOnlyError` | The deployment is in [read-only mode](../deploy/read-only-mode.md). | 403 |
+| Conflict (code `CONFLICT`) | The document changed since `ifUnchangedSince`. | 409 |
 | Referenced (code `REFERENCED`) | You deleted a document that others still reference. | 409 |
 | Query (code `QUERY`) | A bad `where`, `sort` or option. | 400 |
 
-`@kitcms/core` exports `KitcmsError`, `ValidationError`, `ForbiddenError`, `UnauthorizedError`, `NotFoundError` and `isKitcmsError`. Check the others by `code`.
+`@kitcms/core` exports `KitcmsError`, `ValidationError`, `ForbiddenError`, `UnauthorizedError`, `NotFoundError`, `ReadOnlyError` and `isKitcmsError`. Check the others by `code`.
 
 ```ts
 import { isKitcmsError, ValidationError } from '@kitcms/core';

@@ -23,9 +23,10 @@ These are covered by semver. Changing them in a breaking way needs a new major v
 | `@kitcms/core/vite` | `kitcms(options)` and `kitcmsAdapter(options)`. |
 | `@kitcms/core/richtext` | `toHTML`, `toPlainText`, `escapeHTML`, `safeHref`, `isRichTextDoc`. |
 | `@kitcms/client` | `kitcms(binding, options)`, `KitcmsClient`, `KitcmsClientError`, `isKitcmsClientError`, its option types and the generated-types contract (`KitcmsTypes`). |
-| `@kitcms/ui` | `Admin`, `defineAdmin`, `useRelation`, `MediaPicker`, `FileUpload`, `FieldShell`, `getFormContext`, `FieldProps`. |
+| `@kitcms/ui` | `Admin`, `defineAdmin`, `useRelation`, `MediaPicker`, `FileUpload`, `FieldShell`, `getFormContext`, `FieldProps`, `CustomFieldProps`. |
 | Plugins | `seo`, `getMeta`, `SeoHead`, `SerpPreview`, and the plugin options. |
 | CLI | The `kitcms` commands and flags, the `create-kitcms` flags and the shape of generated files (route files, `kitcms.rpc.ts`, `drizzle/schema.ts`, `kitcms-types.d.ts`). |
+| `wrangler.jsonc` | The names `KITCMS_LIVE` and `KitcmsLive` for live editing, and the secrets and variables named in these docs. |
 | Database mapping | How the config maps to tables. A change that makes an unchanged config produce a migration is breaking. |
 
 ## What is internal

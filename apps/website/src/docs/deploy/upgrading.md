@@ -40,13 +40,76 @@ The full promise is in the [semver and upgrade policy](../reference/semver.md).
 
 ## From 0.1 to 0.2
 
-1. Bump the packages, then run `pnpm exec kitcms migrate:protect` and review the SQL files it changes. It makes older migrations keep linked data such as passwords and versions. Never apply a migration with a `DROP TABLE` made by an older kitcms without this step.
-2. Run `pnpm db:generate upgrade`. It replaces one index on each collection with drafts, so published lists stop reading the whole table, and adds the `editorColor` column to your users. No data changes.
-3. Add live editing to `wrangler.jsonc`, as shown in [Live editing](../configuration/live-editing.md). Without it the admin works, but people don't see each other.
-4. Search your code for `update(` and `updateGlobal(` on collections and globals with drafts. They no longer publish. Add `{ publish: true }` where you mean to publish.
-5. If you clear nested fields by leaving them out of an update, send `null` instead.
-6. If members without admin access read drafts in your app, use `overrideAccess` in trusted server code.
-7. If you render links that editors type, pass them through `safeHref` from `@kitcms/core/richtext`, which drops `javascript:` links. The website template does this in `src/lib/Link.svelte`.
+Do all of this on your own machine first. Your site keeps running on 0.1 until the last step.
+
+### 1. Back up and bump
+
+Save a copy of the production database, with your own database name, and keep it out of git:
+
+```sh
+pnpm exec wrangler d1 export my-site --remote --output backup-0.1.sql
+```
+
+Then bump all kitcms packages together, as in [Upgrade steps](#upgrade-steps).
+
+### 2. Protect older migrations
+
+```sh
+pnpm exec kitcms migrate:protect
+```
+
+It edits migrations that rebuild a table, so they keep linked data such as passwords and version history. If it says "All migrations are safe", there is nothing to do. Otherwise review the SQL files it changed. `kitcms migrate` refuses to run a pending migration that needs this step.
+
+### 3. Create the upgrade migration
+
+```sh
+pnpm db:generate upgrade
+pnpm db:migrate
+```
+
+For an app with no other changes it has only `DROP INDEX`, `CREATE INDEX` and one `ALTER TABLE` that adds `editorColor` to your users. If you see a `DROP TABLE`, your config has another change in it: check that you meant it.
+
+### 4. Turn on live editing
+
+Add this to `wrangler.jsonc`. Without it the admin works, but people don't see each other. See [Live editing](../configuration/live-editing.md).
+
+```jsonc title="wrangler.jsonc"
+"durable_objects": { "bindings": [{ "name": "KITCMS_LIVE", "class_name": "KitcmsLive" }] },
+"migrations": [{ "tag": "kitcms-live-v1", "new_sqlite_classes": ["KitcmsLive"] }],
+```
+
+### 5. Check your code
+
+If your site only reads content, skip the first three.
+
+- **Publishing.** Search for `update(` and `updateGlobal(` on collections and globals with drafts. They no longer publish a draft. Add `{ publish: true }` where you mean to publish.
+- **Clearing fields.** Leaving a nested field out of an update now keeps it. Send `null` to clear it.
+- **Reading drafts.** `draft: true` now needs someone who may use the admin. Use `overrideAccess` in trusted server code.
+- **Links that editors type.** Pass them through `safeHref`, which drops `javascript:` links. If you started from the `website` template, change `src/lib/Link.svelte`:
+
+  ```ts
+  import { safeHref } from '@kitcms/core/richtext';
+
+  let { href: raw, class: className, children, ...rest }: HTMLAnchorAttributes = $props();
+  const href = $derived(safeHref(raw) ?? undefined);
+  ```
+
+### 6. Try it locally
+
+Run `pnpm check`, then `pnpm dev`. Check that:
+
+- you can sign in with your old password,
+- a page with drafts still shows its history,
+- a page open in two tabs shows the same text as you type.
+
+### 7. Deploy
+
+```sh
+pnpm db:migrate --remote
+pnpm run deploy
+```
+
+Use `pnpm run deploy` (`wrangler deploy`) for this first one. Preview uploads, which Workers Builds uses for branches, fail until it has run once, because of the new Durable Object.
 
 ## Before 1.0
 

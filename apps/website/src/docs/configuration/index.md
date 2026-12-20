@@ -40,8 +40,10 @@ export default defineConfig({
 | Page sections made of blocks | [Blocks](./blocks.md) |
 | Drag-and-drop order, fixed sets of documents | [Orderable and locked collections](./orderable-and-locked.md) |
 | Drafts, history and autosave | [Drafts and versions](./drafts-and-versions.md) |
+| Several people editing at once | [Live editing](./live-editing.md) |
 | Preview components in the admin | [Live preview](./live-preview.md) |
 | Title and logo | [Admin branding](./admin-branding.md) |
+| Your own editor for a field | [Custom field components](./fields.md#custom-field-components) |
 | Values that differ per deployment | [Per-request values](./per-request-values.md) |
 
 ## Top-level options
@@ -54,6 +56,7 @@ export default defineConfig({
 | `admin.title` | Shown in the admin header and browser title. Default `'kitcms'`. Can be a function. See [Per-request values](./per-request-values.md). |
 | `admin.groupOrder` | Sidebar group names (`admin.group` of collections, globals and panels) to list first, in this order. Other groups follow alphabetically. Default `[]`. |
 | `admin.branding` | Logo and accent colours. See [Admin branding](./admin-branding.md). |
+| `admin.requireSetupToken` | `true` refuses to create the first admin until the `KITCMS_SETUP_TOKEN` secret is set. Default `false`. See [The first user](../auth/index.md#the-first-user). |
 | `admin.user` | Slug of the auth collection. Defaults to the collection marked `auth: true`, else a built-in `users` collection. See [Auth and users](../auth/index.md). |
 | `media.publicUrl` | Public base URL of the R2 bucket, such as `https://media.example.com`. Without it, the Worker serves files under `/api/media/`. See [Media](../media/index.md). |
 | `rest` | `false` turns off the REST API under `/api/collections` and `/api/globals`. Default `true`. See [REST](../content/rest.md). |

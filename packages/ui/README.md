@@ -69,4 +69,4 @@ From `packages/ui/src/lib/index.ts`:
 - `MediaPicker`: the media library picker used by the upload and relationship fields.
 - `defineAdmin`, `useRelation` and the preview types (`AdminClientConfig`, `DocPreviewProps`, `BlockPreviewProps`, `LazyComponent`, `PickerDoc`): live preview (above).
 
-Status: pre-release (0.x), Cloudflare Workers + D1 + R2 only.
+Status: pre-release (0.x), Cloudflare only (Workers, D1, R2, Durable Objects).

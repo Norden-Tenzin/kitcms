@@ -66,7 +66,7 @@ Errors look like this:
 | 400 | Validation or a bad query. |
 | 403 | Forbidden, or a cross-origin write. |
 | 404 | Not found. |
-| 409 | The document is still referenced. The body has a `references` list. |
+| 409 | The document is still referenced (the body has a `references` list), or it changed since `ifUnchangedSince` (code `CONFLICT`). |
 | 500 | `{ "error": "Internal error" }`. Details stay in the logs. |
 
 Responses send `cache-control: no-store`.

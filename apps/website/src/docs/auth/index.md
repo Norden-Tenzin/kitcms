@@ -12,7 +12,19 @@ kitcms uses [Better Auth](https://www.better-auth.com) for email and password si
 
 A new database has no users. The first visit to `/admin` redirects to `/admin/create-first-user`, where you enter a name, an email and a password (at least 8 characters). That user gets the `admin` role. Once any user exists, the page redirects to the sign-in screen and cannot create another.
 
-Create your admin account right after the first deploy. Until a user exists, `/admin/create-first-user` is open to anyone.
+Until a user exists, anyone who finds that page can become the admin. Close it with a setup token:
+
+```sh
+pnpm exec wrangler secret put KITCMS_SETUP_TOKEN
+```
+
+Set it before the first deploy, or create your admin account right after it. Use a random value of at least 16 characters. The page then asks for the token, and refuses a wrong one. Guesses are limited to 5 a minute per IP address. After the first user exists the token does nothing, and you can delete it.
+
+To refuse the first user until the secret is set, add this to your config. `pnpm dev` ignores it:
+
+```ts title="src/kitcms.config.ts"
+admin: { requireSetupToken: true },
+```
 
 If two requests try to create the first user at the same time, both roll back and fail. D1 has no interactive transactions, so this is the safe outcome. Try once more.
 
@@ -58,6 +70,7 @@ The `admin` role is special in the defaults:
 - Only admins can create and delete users.
 - Only admins can change `role` and `emailVerified`.
 - A user can update their own document. Admins can update anyone.
+- The last admin can't be deleted or given another role. Make someone else an admin first.
 
 Beyond that, roles mean what your access rules say. Write rules as functions of `req.user.role`. See [Access rules](../access/rules.md).
 
@@ -85,7 +98,7 @@ Passwords:
 
 ## Sign-in security
 
-- Sign-in is rate limited per IP address and per email: 5 attempts per minute each. The counters live in D1, because memory is not shared between Worker isolates. If D1 cannot be reached, sign-in fails closed.
+- Sign-in is rate limited per IP address and per email: 5 attempts per minute each. An IPv6 /64 network counts as one address. The counters live in D1, because memory is not shared between Worker isolates. If D1 cannot be reached, sign-in fails closed.
 - A wrong email and a wrong password give the same error.
 - The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS.
 - Every admin action and every write over REST needs a same-origin `Origin` header, which protects against cross-site request forgery.
@@ -97,6 +110,7 @@ Secrets and variables:
 | Name | Where | What it does |
 |---|---|---|
 | `BETTER_AUTH_SECRET` | `.dev.vars` locally, `wrangler secret put BETTER_AUTH_SECRET` when deployed | Signs sessions. Required. |
+| `KITCMS_SETUP_TOKEN` | Secret, recommended for the first deploy | Who may create the first admin. At least 16 characters. A shorter one is refused. |
 | `BETTER_AUTH_URL` | Optional variable | The public origin of your site. Set it when Better Auth cannot work out the origin from the request. Only the origin is used. Also the origin of password and invite links. |
 
 Session options go to `kitcms()` in `hooks.server.ts`:

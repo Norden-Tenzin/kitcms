@@ -23,10 +23,11 @@ You need the [Workers Paid plan](./requirements.md) and `wrangler login`.
    pnpm db:migrate --remote
    ```
 
-3. Set the secret that signs sessions:
+3. Set the secret that signs sessions, and a setup token that proves the new site is yours. Use two different random values, for example from `openssl rand -hex 32`:
 
    ```sh
    pnpm exec wrangler secret put BETTER_AUTH_SECRET
+   pnpm exec wrangler secret put KITCMS_SETUP_TOKEN
    ```
 
 4. Build and deploy (the `deploy` script builds first):
@@ -35,9 +36,9 @@ You need the [Workers Paid plan](./requirements.md) and `wrangler login`.
    pnpm run deploy
    ```
 
-5. Open `/admin` on the `workers.dev` URL and create your admin account.
+5. Open `/admin` on the `workers.dev` URL, enter the setup token and create your admin account.
 
-Create your admin account right after the first deploy. Until a user exists, `/admin/create-first-user` is open to anyone.
+Without a setup token, create your account right away: until a user exists, anyone who finds the page can.
 
 ## Next
 

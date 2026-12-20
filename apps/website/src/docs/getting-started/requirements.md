@@ -11,10 +11,11 @@ This page lists what a kitcms app needs on Cloudflare and what you need locally.
 - **Workers Paid plan.** Password hashing uses scrypt, which costs 85 to 250 ms of CPU per sign-in on a deployed Worker. The Workers Free plan allows 10 ms of CPU per request, so the admin cannot sign in there. A weaker hash that fits in 10 ms would not be a safe replacement, so kitcms keeps Better Auth's scrypt and requires the paid plan.
 - **A D1 database.** It stores your content, users and sessions.
 - **An R2 bucket.** It stores uploaded files.
+- **A Durable Object**, for [live editing](../configuration/live-editing.md): who is online, and edits that are not saved yet. The first deploy creates it. Saved content is only ever in D1.
 
-kitcms runs only on Workers, D1 and R2. There is no Node server, other database or other storage backend.
+kitcms runs only on Workers, D1, R2 and Durable Objects. There is no Node server, other database or other storage backend.
 
-You do not need a Cloudflare account to develop. `pnpm dev` runs against a local D1 and R2 that the Cloudflare adapter emulates on your machine.
+You do not need a Cloudflare account to develop. `pnpm dev` runs against a local D1, R2 and Durable Object that the Cloudflare adapter emulates on your machine.
 
 ## On your machine
 

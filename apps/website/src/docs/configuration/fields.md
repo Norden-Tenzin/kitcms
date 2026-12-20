@@ -238,15 +238,110 @@ Here `body` and `seo` are top-level fields of the document. The key `content` is
 
 ## Custom field components
 
-When the built-in input doesn't fit (a colour palette, a font picker), give the field `admin.component` and register a component under that name in `src/kitcms.admin.ts`:
+When the built-in input doesn't fit (a colour palette, a font picker), edit the field with your own Svelte component. You don't need to change kitcms. This example gives a text field a row of brand colours.
 
-```ts
-// kitcms.config.ts
-look: f.json({ admin: { component: 'lookEditor', description: 'The site’s colours and fonts.' } }),
+**1. Write the component.** Change `value` and kitcms saves it:
 
-// kitcms.admin.ts
-export default defineAdmin({ fields: { lookEditor: () => import('#lib/LookEditor.svelte') } });
+```svelte title="src/lib/ColourPicker.svelte"
+<script lang="ts">
+	import type { CustomFieldProps } from '@kitcms/ui';
+
+	let { id, value = $bindable(), readOnly }: CustomFieldProps = $props();
+
+	// Your brand colours. Editors can also type any other hex colour.
+	const swatches = [
+		{ name: 'Forest', hex: '#2f5d50' },
+		{ name: 'Ocean', hex: '#0b7285' },
+		{ name: 'Plum', hex: '#8a2a6b' },
+		{ name: 'Ink', hex: '#1b1b21' },
+	];
+	const colour = $derived(typeof value === 'string' ? value : '');
+</script>
+
+<div class="picker">
+	{#each swatches as swatch (swatch.hex)}
+		<button
+			type="button"
+			class="swatch"
+			style:background={swatch.hex}
+			aria-label={swatch.name}
+			aria-pressed={colour === swatch.hex}
+			disabled={readOnly}
+			onclick={() => (value = swatch.hex)}
+		></button>
+	{/each}
+	<input
+		{id}
+		type="text"
+		placeholder="#2f5d50"
+		maxlength="7"
+		readonly={readOnly}
+		value={colour}
+		oninput={(event) => (value = event.currentTarget.value)}
+	/>
+</div>
+
+<style>
+	.picker {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.swatch {
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 0;
+		border-radius: 50%;
+		cursor: pointer;
+	}
+	.swatch[aria-pressed='true'] {
+		outline: 3px solid var(--kc-accent);
+		outline-offset: 2px;
+	}
+	input {
+		width: 8rem;
+		min-height: 2.75rem;
+		padding: 0 0.75rem;
+		font: inherit;
+	}
+</style>
 ```
 
-The component receives `CustomFieldProps`: `field`, `path`, `id` (for its main input, which the label points at), `readOnly`, and `value` to edit with `bind:value`. kitcms renders the label, description and error around it and submits the value: as JSON for `json` fields, as plain text otherwise. Custom components work on `json` fields and on single-value `text`, `textarea`, `email`, `number`, `select` and `date` fields. Validation stays on the field (`validate`, `required`), on the server as for any field.
+**2. Register it** under a name of your choice:
 
+```ts title="src/kitcms.admin.ts"
+import { defineAdmin } from '@kitcms/ui';
+
+export default defineAdmin({
+	fields: {
+		colourPicker: () => import('#lib/ColourPicker.svelte'),
+	},
+});
+```
+
+**3. Use that name on a field.** Keep the rule for valid values in `validate`, because it also runs for REST, RPC and your own code:
+
+```ts title="src/kitcms.config.ts"
+accent: f.text({
+	label: 'Accent colour',
+	admin: { component: 'colourPicker', description: 'Used for buttons and links.' },
+	validate: (value) => !value || /^#[0-9a-f]{6}$/i.test(value) || 'Use a hex colour such as #2f5d50.',
+}),
+```
+
+A new field needs a migration: `pnpm db:generate add-accent`, then `pnpm db:migrate`. Putting a component on a field you already have does not.
+
+The component receives `CustomFieldProps`:
+
+| Prop | What it is |
+|---|---|
+| `value` | The field's value. Make it `$bindable()` and assign to it. |
+| `id` | Put it on your main input: the field's label points at it. |
+| `readOnly` | `true` when this user may not edit. Show the value without letting it change. |
+| `field` | The field's options, such as its label and limits. |
+| `path` | The field's path in the document, such as `seo.title`. |
+
+kitcms shows the label, description and errors around your component.
+
+Components work on `json` fields, and on `text`, `textarea`, `email`, `number`, `select` and `date` fields. A `json` field can hold an object, for example several theme colours in one field. Relationships and uploads keep their own editor.
