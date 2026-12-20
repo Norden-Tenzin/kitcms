@@ -10,7 +10,7 @@ export const DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${GITHUB}/
  * fails until then. While this is false the built site shows the quickstart instead; `vite dev` always
  * shows the button, to see the final page. Set it to `true` once the button was tried for real.
  */
-const STARTER_PUBLISHED = false;
+const STARTER_PUBLISHED = true;
 
 export const starterReady: boolean = STARTER_PUBLISHED || dev;
 
