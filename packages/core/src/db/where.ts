@@ -210,8 +210,8 @@ function fieldConditions(ctx: WhereContext, t: Target, ops: Record<string, unkno
 				break;
 			case 'like': {
 				if (typeof value !== 'string') throw new QueryError(`"${t.name}" like: expected a string.`);
-				const pattern = `%${value.replace(/[\\%_]/g, '\\$&')}%`;
-				out.push(sql`lower(${col}) like lower(${pattern}) escape '\\'`);
+				// Not LIKE: D1 refuses LIKE patterns over 50 bytes (17 Devanagari letters).
+				out.push(sql`instr(lower(${col}), lower(${value})) > 0`);
 				break;
 			}
 			default: {

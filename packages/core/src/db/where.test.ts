@@ -59,10 +59,10 @@ describe('compileWhere (SQL shape)', () => {
 		);
 	});
 
-	it('escapes like', () => {
+	it('`like` binds the text as it is: there are no wildcards', () => {
 		const q = toQuery(compile({ title: { like: '50%_\\' } }));
-		expect(q.sql).toContain("escape '\\'");
-		expect(q.params).toEqual(['%50\\%\\_\\\\%']);
+		expect(q.sql).toContain('instr(');
+		expect(q.params).toEqual(['50%_\\']);
 	});
 
 	it('converts dates to epoch ms', () => {
@@ -215,6 +215,9 @@ describe('where against D1', () => {
 		expect(await ids({ title: { like: '\\' } })).toEqual(['p4']);
 		expect(await ids({ title: { like: 'a_p' } })).toEqual([]);
 		expect(await ids({ id: { like: 'p' } })).toEqual(['p1', 'p2', 'p3', 'p4']);
+		// D1 refuses LIKE patterns over 50 bytes; long searches and other scripts must still work.
+		expect(await ids({ title: { like: 'x'.repeat(200) } })).toEqual([]);
+		expect(await ids({ title: { like: 'नमस्ते दुनिया '.repeat(5) } })).toEqual([]);
 	});
 
 	it('lexical ranges on text', async () => {
