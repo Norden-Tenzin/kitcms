@@ -51,6 +51,8 @@ pnpm exec kitcms migrate:create add-subtitle
 
 If the config has no schema changes, it prints `No schema changes, nothing to migrate.` and creates nothing. It reminds you to review the SQL: a column or table rename appears as a drop and an add, and would lose data.
 
+It creates no migration for a change that can't keep your data, such as turning a `hasMany` relationship into a single one, and says what to do instead.
+
 ### `migrate`
 
 Applies pending migrations with `wrangler d1 migrations apply` for the D1 binding named in your config. Without `--remote` it targets the local D1 (`--local`).

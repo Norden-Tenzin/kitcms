@@ -7,7 +7,7 @@
 
 Safer migrations, updates and caching.
 
-**After upgrading**, follow "From 0.1 to 0.2" in the upgrade guide: run `kitcms migrate:protect`, then create a migration for the new index.
+**After upgrading**, follow "From 0.1 to 0.2" in the upgrade guide: run `kitcms migrate:protect`, create a migration, and add the live editing binding to `wrangler.jsonc`.
 
 - Migrations: a migration that rebuilds a table (a changed default or type) no longer deletes the rows linked to it on D1 (passwords, sessions, versions) or clears relationships. `migrate:create` adds the steps that keep them, `migrate:protect` adds them to older migrations, and `migrate` refuses a pending one without them. Adding a field in the same migration, and turning drafts on for a collection with versions, also work now.
 - **Breaking:** `update` and `updateGlobal` without `draft` no longer publish a pending draft or an unpublished document. Pass `publish: true` (Local API, RPC and REST) to publish.
@@ -23,3 +23,6 @@ Safer migrations, updates and caching.
 - Values of nested fields removed from the config are no longer returned.
 - A title that isn't in English letters no longer saves a page without a slug, or with a slug of only its English part: publishing asks for one.
 - Rich text: node and mark types named like built-in object properties can't crash a page.
+- A relationship or upload can become `hasMany`: the migration turns each stored ID into a list. `migrate:create` refuses the opposite change, which would lose IDs.
+- Admin search in collections with drafts looks at the latest draft, so you find a document by the title you see.
+- Documents added to an orderable collection at the same moment no longer share a place.

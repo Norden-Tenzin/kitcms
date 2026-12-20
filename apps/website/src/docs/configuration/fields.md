@@ -161,6 +161,8 @@ A link to a document in another collection.
 
 On read, the value is an ID. Use `depth` to load the documents (see [The Local API](../content/local-api.md)). You can filter by a single relationship, and by `hasMany` relationships with `contains`, `in` and `not_in`.
 
+You can turn `hasMany` on later. The migration puts each stored ID into a list, and values inside groups, rows, blocks and old versions are converted when they are read. Going back to a single relationship is refused, because all but one ID would be lost: add a new field instead.
+
 ### `upload`
 
 A relationship to an `upload: true` collection. It takes the same options as `relationship`.

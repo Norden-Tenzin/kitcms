@@ -114,6 +114,27 @@ async function latestFlags(table: string, parent: string): Promise<number> {
 	return row?.n ?? 0;
 }
 
+describe('draftSearch (the admin list)', () => {
+	const search = (text: string, api = cms, fields = ['title']) => api.find('pages', { draft: true, draftSearch: { fields, text } } as never);
+
+	it('searches the latest draft, not the published text under it', async () => {
+		const doc = await cms.create('pages', { title: 'Zebra before' });
+		await cms.update('pages', doc.id, { title: 'Giraffe after' }, { draft: true });
+		expect((await search('giraffe')).docs.map((d) => d.title)).toEqual(['Giraffe after']);
+		expect((await search('zebra')).totalDocs).toBe(0);
+		await cms.update('pages', doc.id, { title: 'Okapi live' }, { status: 'published' } as never);
+		expect((await search('okapi')).totalDocs).toBe(1);
+		expect((await search('giraffe')).totalDocs).toBe(0);
+		await cms.delete('pages', doc.id);
+	});
+
+	it('refuses fields the caller may not read, and does nothing without draft access', async () => {
+		await expect(search('x', cms, ['nope'])).rejects.toBeInstanceOf(QueryError);
+		await expect(search('x', cms, ['items'])).rejects.toBeInstanceOf(QueryError);
+		await expect(search('x', anon, ['secret'])).rejects.toThrow();
+	});
+});
+
 describe('public reads hide drafts', () => {
 	it('find / findOne / findByID / count only see published documents', async () => {
 		const draft = await cms.create('pages', { title: 'Hidden one' }, { draft: true });

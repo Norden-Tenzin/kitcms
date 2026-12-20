@@ -10,7 +10,8 @@ import { QueryError, ValidationError } from '../errors';
 import { getTables, type AnyTable } from '../schema/drizzle';
 import { REFS_TABLE } from '../schema/spec';
 import { StaleRowError, type DbAdapter, type IncomingRef, type Ref, type Row, type SelectArgs, type Stmt, type VersionRow } from './adapter';
-import { MAX_IN_VALUES, compileWhere } from './where';
+import { convertRelations } from '../fields/relations';
+import { MAX_IN_VALUES, TEXT_TYPES, compileWhere } from './where';
 
 /** Rows per `_refs` insert statement: 5 bound params each, plus the guard, under D1's 100 limit. */
 const REFS_CHUNK = 18;
@@ -60,13 +61,32 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		return compileWhere({ collection: col, table, refs: refsTable }, where);
 	}
 
+	/** `draftSearch`: the text of the draft when there is a newer one, else of the document. */
+	function searched({ collection, draftSearch }: Pick<SelectArgs, 'collection' | 'draftSearch'>): SQL | undefined {
+		if (!draftSearch) return undefined;
+		const { col, table } = ctxOf(collection);
+		const { table: vt, cols } = versionsOf(collection);
+		return or(
+			...draftSearch.fields.map((name) => {
+				const field = col.fields.find((f) => f.name === name);
+				if (!field || !TEXT_TYPES.has(field.type)) throw new QueryError(`Can't search "${name}".`);
+				const draft = sql`(select ifnull(json_extract(${cols.version}, ${`$."${name}"`}), '') from ${vt} where ${cols.parent} = ${table.id} and ${cols.latest} = 1 and ${cols.updatedAt} > ${table.updatedAt})`;
+				return sql`instr(lower(coalesce(${draft}, ${table[name] as SQLiteColumn})), lower(${draftSearch.text})) > 0`;
+			}),
+		);
+	}
+
 	// ----- row conversion -------------------------------------------------------------------
 
-	function toDoc(raw: Record<string, unknown>): Row {
+	function plain(raw: Record<string, unknown>): Record<string, unknown> {
 		const out: Record<string, unknown> = {};
 		for (const [k, v] of Object.entries(raw)) out[k] = v instanceof Date ? v.toISOString() : v;
-		return out as Row;
+		return out;
 	}
+	const toDoc = (slug: string) => {
+		const { fields } = ctxOf(slug).col;
+		return (raw: Record<string, unknown>): Row => convertRelations(fields, plain(raw)) as Row;
+	};
 
 	function toDb(table: AnyTable, doc: Record<string, unknown>): Record<string, unknown> {
 		const columns = getTableColumns(table);
@@ -83,9 +103,9 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		return out;
 	}
 
-	const one = (results: unknown[]): Row | null => {
+	const one = (slug: string) => (results: unknown[]): Row | null => {
 		const rows = results[0] as Record<string, unknown>[];
-		return rows[0] ? toDoc(rows[0]) : null;
+		return rows[0] ? toDoc(slug)(rows[0]) : null;
 	};
 
 	// ----- execution ------------------------------------------------------------------------
@@ -158,11 +178,11 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 	function select(args: SelectArgs): Stmt<Row[]> {
 		const { table } = ctxOf(args.collection);
 		const order = orderBy(args.collection, args.sort);
-		let q = db.select().from(table).where(condition(args.collection, args.where)).orderBy(...order);
+		let q = db.select().from(table).where(and(condition(args.collection, args.where), searched(args))).orderBy(...order);
 		if (args.limit !== undefined) q = q.limit(args.limit) as typeof q;
 		else if (args.offset) q = q.limit(NO_LIMIT) as typeof q; // SQLite needs a LIMIT to take an OFFSET
 		if (args.offset) q = q.offset(args.offset) as typeof q;
-		return new DbStmt([q], (r) => (r[0] as Record<string, unknown>[]).map(toDoc));
+		return new DbStmt([q], (r) => (r[0] as Record<string, unknown>[]).map(toDoc(args.collection)));
 	}
 
 	function selectByIds(slug: string, ids: string[], where?: WhereInput): Stmt<Row[]> {
@@ -179,16 +199,16 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 			);
 		}
 		return new DbStmt(queries, (results) =>
-			results.flatMap((r) => (r as Record<string, unknown>[]).map(toDoc)),
+			results.flatMap((r) => (r as Record<string, unknown>[]).map(toDoc(slug))),
 		);
 	}
 
-	function count(args: { collection: string; where?: WhereInput }): Stmt<number> {
+	function count(args: Pick<SelectArgs, 'collection' | 'where' | 'draftSearch'>): Stmt<number> {
 		const { table } = ctxOf(args.collection);
 		const q = db
 			.select({ n: sql<number>`count(*)` })
 			.from(table)
-			.where(condition(args.collection, args.where));
+			.where(and(condition(args.collection, args.where), searched(args)));
 		return new DbStmt([q], (r) => Number((r[0] as { n: number }[])[0]?.n ?? 0));
 	}
 
@@ -198,7 +218,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		const { table } = ctxOf(slug);
 		const q = db.insert(table).values(toDb(table, doc) as never).returning();
 		return new DbStmt([q], (r) => {
-			const row = one(r);
+			const row = one(slug)(r);
 			if (!row) throw new Error(`kitcms: insert into "${slug}" returned no row.`);
 			return row;
 		});
@@ -211,9 +231,9 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		delete set.id;
 		if (Object.keys(set).length === 0) {
 			// Nothing to write: behave as "return the row if it matches".
-			return new DbStmt([db.select().from(table).where(cond).limit(1)], one);
+			return new DbStmt([db.select().from(table).where(cond).limit(1)], one(slug));
 		}
-		return new DbStmt([db.update(table).set(set as never).where(cond).returning()], one);
+		return new DbStmt([db.update(table).set(set as never).where(cond).returning()], one(slug));
 	}
 
 	function assertUnchanged(slug: string, read: Row, latest: VersionRow | null): Stmt<void> {
@@ -239,7 +259,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 	function del(slug: string, id: string, where?: WhereInput): Stmt<Row | null> {
 		const { table } = ctxOf(slug);
 		const cond = and(eq(table.id as SQLiteColumn, id), condition(slug, where));
-		return new DbStmt([db.delete(table).where(cond).returning()], one);
+		return new DbStmt([db.delete(table).where(cond).returning()], one(slug));
 	}
 
 	// ----- order (§13.2) --------------------------------------------------------------------
@@ -374,7 +394,14 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		return { table, cols: table as unknown as Record<string, SQLiteColumn> };
 	}
 
-	const toVersion = (raw: Record<string, unknown>): VersionRow => toDoc(raw) as unknown as VersionRow;
+	const toVersion = (slug: string) => {
+		const { fields } = ctxOf(slug).col;
+		return (raw: Record<string, unknown>): VersionRow => {
+			const v = plain(raw) as unknown as VersionRow;
+			convertRelations(fields, v.version);
+			return v;
+		};
+	};
 
 	function insertVersion(slug: string, v: VersionRow): Stmt<void> {
 		const { table } = versionsOf(slug);
@@ -428,7 +455,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 			);
 		}
 		return new DbStmt(queries, (results) =>
-			results.flatMap((r) => (r as Record<string, unknown>[]).map(toVersion)),
+			results.flatMap((r) => (r as Record<string, unknown>[]).map(toVersion(slug))),
 		);
 	}
 
@@ -448,7 +475,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 			.offset(offset);
 		const total = db.select({ n: sql<number>`count(*)` }).from(table).where(eq(cols.parent!, parent));
 		return new DbStmt([rows, total], (r) => ({
-			docs: (r[0] as Record<string, unknown>[]).map(toVersion),
+			docs: (r[0] as Record<string, unknown>[]).map(toVersion(slug)),
 			total: Number((r[1] as { n: number }[])[0]?.n ?? 0),
 		}));
 	}
@@ -457,7 +484,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		const { table, cols } = versionsOf(slug);
 		return new DbStmt([db.select().from(table).where(eq(cols.id!, versionId)).limit(1)], (r) => {
 			const row = (r[0] as Record<string, unknown>[])[0];
-			return row ? toVersion(row) : null;
+			return row ? toVersion(slug)(row) : null;
 		});
 	}
 

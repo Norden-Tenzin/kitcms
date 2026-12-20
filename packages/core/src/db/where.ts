@@ -44,7 +44,7 @@ interface Target {
 }
 
 const SYSTEM = new Set(['id', 'createdAt', 'updatedAt']);
-const TEXT_TYPES = new Set(['text', 'textarea', 'email', 'slug', 'select']);
+export const TEXT_TYPES = new Set(['text', 'textarea', 'email', 'slug', 'select']);
 
 const OPS_BY_KIND: Record<Kind, readonly string[]> = {
 	id: ['equals', 'not_equals', 'in', 'not_in', 'exists', 'like'],

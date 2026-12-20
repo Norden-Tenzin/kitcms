@@ -26,6 +26,7 @@ import type {
 	ListQuery,
 } from '../admin/types';
 import type { Cms } from '../api/types';
+import type { SelectArgs } from '../db/adapter';
 import type { KitcmsReq, KitcmsUser } from '../config/hooks';
 import type { ClientCollection, ClientConfig, SanitizedCollection, SanitizedConfig } from '../config/sanitized';
 import { toClientConfig } from '../config/sanitize';
@@ -414,12 +415,15 @@ const loadView = async (event: RequestEvent): Promise<AdminData> => {
 	if (route.view === 'list') {
 		const query = listQuery(event.url, col);
 		let where: WhereInput | undefined;
+		let draftSearch: SelectArgs['draftSearch'];
 		if (query.q && col.admin.listSearchableFields.length > 0) {
-			where = { or: col.admin.listSearchableFields.map((f) => ({ [f]: { like: query.q } })) };
+			if (hasDrafts(col)) draftSearch = { fields: col.admin.listSearchableFields, text: query.q };
+			else where = { or: col.admin.listSearchableFields.map((f) => ({ [f]: { like: query.q } })) };
 		}
 		try {
 			const res = await cms.find(col.slug, {
 				where,
+				...({ draftSearch } as object), // internal to find(), not in its public type
 				sort: query.sort as never,
 				limit: query.limit,
 				page: query.page,

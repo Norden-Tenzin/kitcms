@@ -44,11 +44,28 @@ function backfill(table: string, column: string): string | null {
 
 /**
  * Rewrites a generated migration so nothing linked to a rebuilt table is lost. `prev` and `next` are the
- * schema snapshots before and after it. Returns `sql` unchanged when there is nothing to do. Throws when
+ * schema snapshots before and after it, and `many` the `table.column`s that are `hasMany` relationships
+ * now: one that held a single id gets a list with that id. Returns `sql` unchanged when there is nothing to do. Throws when
  * the migration can't be made safe automatically.
  */
-export function protectMigration(sql: string, prev: Snapshot, next: Snapshot): string {
+export function protectMigration(sql: string, prev: Snapshot, next: Snapshot, many: ReadonlySet<string> = new Set()): string {
 	if (sql.includes(PROTECTED_MARK)) return sql;
+	// A single relationship is an id with a foreign key, `hasMany` a JSON list without one.
+	const linked = (s: Snapshot, table: string, column: string) =>
+		Object.values(s.tables[table]?.foreignKeys ?? {}).some((fk) => fk.columnsFrom.includes(column));
+	const toMany = (table: string, column: string) =>
+		many.has(`${table}.${column}`) && linked(prev, table, column) && !linked(next, table, column);
+	/** A column's old value in its new form. */
+	const value = (table: string, column: string) =>
+		toMany(table, column) ? `CASE WHEN ${q(column)} IS NULL THEN NULL ELSE json_array(${q(column)}) END` : q(column);
+	for (const table of Object.values(next.tables)) {
+		for (const column of Object.keys(table.columns)) {
+			if (!prev.tables[table.name]?.columns[column] || linked(prev, table.name, column) || !linked(next, table.name, column)) continue;
+			throw new Error(
+				`"${table.name}.${column}" changes to a relationship with one document, and its stored values don't fit: a list would lose all but one. Give the new field another name, move the values over, then remove the old field.`,
+			);
+		}
+	}
 	const rebuilt = rebuiltTables(sql);
 	let body = sql.split(BREAK).map((s) => s.trim()).filter(Boolean);
 
@@ -83,7 +100,7 @@ export function protectMigration(sql: string, prev: Snapshot, next: Snapshot): s
 			const exists = prev.tables[table]?.columns[name] !== undefined || added.has(`${table}.${name}`);
 			if (!exists && fill === null) continue;
 			into.push(name);
-			from.push(exists ? q(name) : fill!);
+			from.push(exists ? value(table, name) : fill!);
 		}
 		return `INSERT INTO ${q(`__new_${table}`)} (${list(into)}) SELECT ${from.join(', ')} FROM ${q(table)};`;
 	});
@@ -131,14 +148,14 @@ export function protectMigration(sql: string, prev: Snapshot, next: Snapshot): s
 		const kept = names.filter((c) => old[c] || backfill(table, c) !== null);
 		keep(KEEP + table, `SELECT * FROM ${q(table)}`);
 		afterAll.push(
-			`INSERT INTO ${q(table)} (${list(kept)}) SELECT ${kept.map((c) => (old[c] ? q(c) : backfill(table, c)!)).join(', ')} FROM ${q(KEEP + table)} WHERE \`id\` NOT IN (SELECT \`id\` FROM ${q(table)});`,
+			`INSERT INTO ${q(table)} (${list(kept)}) SELECT ${kept.map((c) => (old[c] ? value(table, c) : backfill(table, c)!)).join(', ')} FROM ${q(KEEP + table)} WHERE \`id\` NOT IN (SELECT \`id\` FROM ${q(table)});`,
 		);
 	}
 	for (const [table, names] of columns) {
 		if (wholeRows.has(table)) continue; // restored with the row
 		for (const column of names) {
 			const name = `${KEEP}${table}_${column}`;
-			keep(name, `SELECT \`id\`, ${q(column)} AS \`value\` FROM ${q(table)} WHERE ${q(column)} IS NOT NULL`);
+			keep(name, `SELECT \`id\`, ${value(table, column)} AS \`value\` FROM ${q(table)} WHERE ${q(column)} IS NOT NULL`);
 			afterAll.push(
 				`UPDATE ${q(table)} SET ${q(column)} = (SELECT \`value\` FROM ${q(name)} WHERE ${q(name)}.\`id\` = ${q(table)}.\`id\`) WHERE \`id\` IN (SELECT \`id\` FROM ${q(name)});`,
 			);

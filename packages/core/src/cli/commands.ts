@@ -90,6 +90,7 @@ function listMigrations(root: string): string[] {
 export async function migrateCreate(ctx: Ctx, name: string | undefined): Promise<void> {
 	if (!name) throw new CliError('migrate:create needs a name, e.g. `kitcms migrate:create init`');
 	await generateSchema(ctx);
+	const many = await manyColumns(ctx);
 	const before = new Set(listMigrations(ctx.root));
 	const res = spawnSync(
 		process.execPath,
@@ -110,7 +111,7 @@ export async function migrateCreate(ctx: Ctx, name: string | undefined): Promise
 	}
 	for (const f of created) {
 		try {
-			protectFile(ctx.root, f);
+			protectFile(ctx.root, f, many);
 		} catch (e) {
 			removeMigration(ctx.root, f);
 			throw new CliError(`no migration was created: ${(e as Error).message}`);
@@ -127,14 +128,24 @@ interface Journal {
 const metaFile = (root: string, name: string) => path.join(root, MIGRATIONS_DIR, 'meta', name);
 const snapshotFile = (root: string, tag: string) => metaFile(root, `${tag.split('_')[0]}_snapshot.json`);
 
+/** `table.column` of every `hasMany` relationship or upload that has its own column. */
+async function manyColumns(ctx: Ctx): Promise<Set<string>> {
+	const { config } = await loadConfig(ctx.root, ctx.configOption);
+	return new Set(
+		[...config.collections, ...config.globals].flatMap((c) =>
+			c.fields.filter((f) => (f.type === 'relationship' || f.type === 'upload') && f.hasMany).map((f) => `${c.slug}.${f.name}`),
+		),
+	);
+}
+
 /** Rewrites one migration file so table rebuilds keep their linked rows (./protect.ts). Returns whether it changed. */
-function protectFile(root: string, file: string): boolean {
+function protectFile(root: string, file: string, many: ReadonlySet<string>): boolean {
 	const { entries } = readJson<Journal>(metaFile(root, '_journal.json'));
 	const at = entries.findIndex((e) => `${e.tag}.sql` === file);
 	if (at < 1) return false; // the first migration only creates tables
 	const full = path.join(root, MIGRATIONS_DIR, file);
 	const sql = fs.readFileSync(full, 'utf8');
-	const out = protectMigration(sql, readJson<Snapshot>(snapshotFile(root, entries[at - 1]!.tag)), readJson<Snapshot>(snapshotFile(root, entries[at]!.tag)));
+	const out = protectMigration(sql, readJson<Snapshot>(snapshotFile(root, entries[at - 1]!.tag)), readJson<Snapshot>(snapshotFile(root, entries[at]!.tag)), many);
 	if (out === sql) return false;
 	fs.writeFileSync(full, out);
 	return true;
@@ -154,8 +165,9 @@ function removeMigration(root: string, file: string): void {
 /** `migrate:protect`: rewrites older migrations, made before kitcms did this itself. */
 export async function migrateProtect(ctx: Ctx): Promise<void> {
 	const unsafe = unsafeMigrations(ctx.root);
+	const many = await manyColumns(ctx);
 	for (const f of unsafe) {
-		if (!protectFile(ctx.root, f)) throw new CliError(`${MIGRATIONS_DIR}/${f} could not be protected: it is not in migrations/meta/_journal.json.`);
+		if (!protectFile(ctx.root, f, many)) throw new CliError(`${MIGRATIONS_DIR}/${f} could not be protected: it is not in migrations/meta/_journal.json.`);
 		ctx.log(`protected ${MIGRATIONS_DIR}/${f}`);
 	}
 	if (unsafe.length === 0) ctx.log('All migrations are safe.');

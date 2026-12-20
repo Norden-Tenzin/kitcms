@@ -51,6 +51,8 @@ export interface SelectArgs {
 	sort?: string[];
 	limit?: number;
 	offset?: number;
+	/** Drafts: documents whose LATEST text (a newer draft, else the document) contains `text` in one of `fields`. */
+	draftSearch?: { fields: string[]; text: string };
 }
 
 /** A stored version (§13.4). `version` is the document data without system fields. */
@@ -75,7 +77,7 @@ export interface DbAdapter {
 	select(args: SelectArgs): Stmt<Row[]>;
 	/** `id IN (...)`, plus an optional extra filter (the target's read access). Order not guaranteed. */
 	selectByIds(collection: string, ids: string[], where?: WhereInput): Stmt<Row[]>;
-	count(args: { collection: string; where?: WhereInput }): Stmt<number>;
+	count(args: Pick<SelectArgs, 'collection' | 'where' | 'draftSearch'>): Stmt<number>;
 
 	/**
 	 * Inserts a full document (`id`, `createdAt`, `updatedAt` set by the caller) and returns it as

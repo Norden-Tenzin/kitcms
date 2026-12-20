@@ -1,10 +1,13 @@
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createLocalApi } from '../api/local';
+import type { Cms } from '../api/types';
 import { createTestDb, type TestDb } from '../../test/d1';
 import { collection } from '../config/collection';
 import { fields as f } from '../config/fields';
 import { sanitizeConfig } from '../config/sanitize';
 import type { SanitizedConfig } from '../config/sanitized';
+import { createD1Adapter } from '../db/d1';
 import { getTables } from '../schema/drizzle';
 import { hasUnsafeRebuild, protectMigration, type Snapshot } from './protect';
 
@@ -15,11 +18,11 @@ afterEach(async () => {
 
 const kit = createRequire(import.meta.url)('drizzle-kit/api') as typeof import('drizzle-kit/api');
 
-async function migration(a: SanitizedConfig, b: SanitizedConfig) {
+async function migration(a: SanitizedConfig, b: SanitizedConfig, many?: ReadonlySet<string>) {
 	const prev = await kit.generateSQLiteDrizzleJson(getTables(a));
 	const next = await kit.generateSQLiteDrizzleJson(getTables(b), prev.id);
 	const raw = (await kit.generateSQLiteMigration(prev, next)).join('\n--> statement-breakpoint\n');
-	return { raw, safe: () => protectMigration(raw, prev as unknown as Snapshot, next as unknown as Snapshot) };
+	return { raw, safe: () => protectMigration(raw, prev as unknown as Snapshot, next as unknown as Snapshot, many) };
 }
 
 /** As wrangler applies a file: every statement in one batch (one transaction). */
@@ -130,5 +133,54 @@ describe('protectMigration', () => {
 		expect(protectMigration(once, empty, empty)).toBe(once);
 		const mixed = 'ALTER TABLE `posts` RENAME COLUMN `a` TO `b`;\n--> statement-breakpoint\nALTER TABLE `__new_users` RENAME TO `users`;';
 		expect(() => protectMigration(mixed, empty, empty)).toThrow(/own migration/);
+	}, 60_000);
+
+	const relations = (many: boolean) =>
+		sanitizeConfig({
+			collections: [
+				collection({ slug: 'users', auth: true, fields: { favourite: f.relationship({ relationTo: 'posts', hasMany: many }) } }),
+				collection({ slug: 'posts', versions: { drafts: true }, fields: { title: f.text(), cover: f.upload({ relationTo: 'media', hasMany: many }), parent: f.relationship({ relationTo: 'posts' }), seo: f.group({ fields: { image: f.upload({ relationTo: 'media', hasMany: many }) } }) } }),
+				collection({ slug: 'media', upload: true, fields: {} }),
+			],
+		});
+	const MANY = new Set(['users.favourite', 'posts.cover']);
+
+	it('turns single relationships into lists and keeps every value', async () => {
+		const db = await createTestDb(relations(false));
+		dbs.push(db);
+		const { d1 } = db;
+		await d1.batch(
+			[
+				`INSERT INTO media(id,createdAt,updatedAt,key) VALUES('M1',1,1,'k1')`,
+				`INSERT INTO posts(id,createdAt,updatedAt,title,cover,seo) VALUES('P1',1,1,'one','M1','{"image":"M1"}')`,
+				`INSERT INTO posts(id,createdAt,updatedAt,title,parent) VALUES('P2',1,1,'two','P1')`,
+				`INSERT INTO posts_versions(id,parent,version,latest,_status,createdAt,updatedAt) VALUES('V1','P1','{"title":"draft","cover":"M1","seo":{"image":"M1"}}',1,'draft',2,2)`,
+				`INSERT INTO users(id,createdAt,updatedAt,email,role,favourite) VALUES('U1',1,1,'a@x.co','admin','P1')`,
+				`INSERT INTO auth_accounts(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES('AC1','U1','credential','U1','HASH',1,1)`,
+				`INSERT INTO _refs(fromCollection,fromId,path,toCollection,toId) VALUES('posts','P1','cover','media','M1')`,
+			].map((s) => d1.prepare(s)),
+		);
+		await apply(d1, (await migration(relations(false), relations(true), MANY)).safe());
+
+		expect(await all(d1, 'SELECT id, cover, parent FROM posts ORDER BY id')).toEqual([
+			{ id: 'P1', cover: '["M1"]', parent: null },
+			{ id: 'P2', cover: null, parent: 'P1' },
+		]);
+		expect(await all(d1, 'SELECT favourite FROM users')).toEqual([{ favourite: '["P1"]' }]);
+		expect(await all(d1, 'SELECT password FROM auth_accounts')).toEqual([{ password: 'HASH' }]);
+
+		const cms = createLocalApi({ config: relations(true), db: createD1Adapter(relations(true), d1), overrideAccess: true } as never) as unknown as Cms;
+		const live = (await cms.findByID('posts' as never, 'P1', { depth: 0, overrideAccess: true } as never)) as unknown as Record<string, unknown>;
+		expect(live).toMatchObject({ cover: ['M1'], seo: { image: ['M1'] } });
+		const draft = (await cms.findByID('posts' as never, 'P1', { depth: 0, draft: true, overrideAccess: true } as never)) as unknown as Record<string, unknown>;
+		expect(draft).toMatchObject({ title: 'draft', cover: ['M1'], seo: { image: ['M1'] } });
+		// Still found by its relationship.
+		const found = await cms.find('posts' as never, { where: { cover: { contains: 'M1' } }, overrideAccess: true } as never);
+		expect(found.totalDocs).toBe(1);
+	}, 60_000);
+
+	it('refuses to turn a list into a single relationship', async () => {
+		const { safe } = await migration(relations(true), relations(false));
+		expect(safe).toThrow(/would lose all but one/);
 	}, 60_000);
 });

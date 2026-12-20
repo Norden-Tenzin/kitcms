@@ -127,3 +127,13 @@ export function keyBetween(a: string | null, b: string | null): string {
 	if (i < b) return i;
 	return ia + midpoint(fa, null);
 }
+
+/**
+ * `key` with a few random digits behind it. It sorts right after `key` and before every later one, and two
+ * people who add a document at the same moment, after the same last one, still get different keys.
+ */
+export function withRandomTail(key: string): string {
+	const random = crypto.getRandomValues(new Uint32Array(3));
+	// The last digit of a key is never zero.
+	return `${key}${DIGITS[random[0]! % 62]}${DIGITS[random[1]! % 62]}${DIGITS[1 + (random[2]! % 61)]}`;
+}

@@ -156,6 +156,19 @@ describe('orderable collections', () => {
 		await as(admin).delete('team', target.id);
 	});
 
+	it('gives documents created at the same moment different keys, all after the last one', async () => {
+		const last = (await as(admin).find('team', { sort: '-_order' as never, limit: 1 })).docs[0] as unknown as { _order: string };
+		const docs = (await Promise.all([1, 2, 3, 4, 5].map((i) => as(admin).create('team', { name: `same ${i}` })))) as unknown as { id: string; _order: string }[];
+		expect(new Set(docs.map((d) => d._order)).size).toBe(5);
+		for (const d of docs) expect(d._order > last._order).toBe(true);
+		// One can be moved between two others, and the next one still goes last.
+		const sorted = [...docs].sort((x, y) => (x._order < y._order ? -1 : 1));
+		await as(admin).move('team', sorted[4]!.id, { after: sorted[0]!.id });
+		const next = (await as(admin).create('team', { name: 'next' })) as unknown as { id: string; _order: string };
+		expect(next._order > sorted[3]!._order).toBe(true);
+		for (const d of [...docs, next]) await as(admin).delete('team', d.id);
+	});
+
 	it('round trips: create = 2, move = 3', async () => {
 		batches = 0;
 		await as(admin).create('team', { name: 'rt' });

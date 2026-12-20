@@ -50,7 +50,7 @@ import {
 	type SanitizedField,
 } from '../config/sanitized';
 import type { WhereInput } from '../config/where';
-import { StaleRowError, type DbAdapter, type Ref, type Row, type Stmt, type VersionRow } from '../db/adapter';
+import { StaleRowError, type DbAdapter, type SelectArgs, type Ref, type Row, type Stmt, type VersionRow } from '../db/adapter';
 import {
 	ConflictError,
 	ForbiddenError,
@@ -66,7 +66,7 @@ import { mergeFields, pruneUnknown, spellOutCleared } from '../fields/merge';
 import { traverseFields } from '../fields/traverse';
 import { validateDocument } from '../fields/validate';
 import { runFieldHooks, runHooks } from '../hooks/run';
-import { keyBetween } from '../order/key';
+import { keyBetween, withRandomTail } from '../order/key';
 import { extractRefs } from '../refs/extract';
 
 import { ulid } from '../ulid';
@@ -408,9 +408,15 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		await assertQueryable(col, args.where as WhereInput | undefined, sort, req, args.overrideAccess);
 		let where = mergeWhere(args.where as WhereInput | undefined, decision);
 		if (hasDrafts(col) && !draft) where = andWhere(where, PUBLISHED);
+		// Internal (the admin's list): search text as the editor sees it. REST and RPC never pass it on.
+		const draftSearch = draft ? (args.draftSearch as SelectArgs['draftSearch']) : undefined;
+		if (draftSearch) {
+			const searched = Object.fromEntries(draftSearch.fields.map((name) => [name, {}])) as WhereInput;
+			await assertQueryable(col, searched, [], req, args.overrideAccess);
+		}
 		const limit = clampInt(args.limit, DEFAULT_LIMIT, 1, MAX_LIMIT, 'limit');
 		const page = clampInt(args.page, 1, 1, Number.MAX_SAFE_INTEGER, 'page');
-		const select = db.select({ collection: slug, where, sort, limit, offset: (page - 1) * limit });
+		const select = db.select({ collection: slug, where, sort, limit, offset: (page - 1) * limit, draftSearch });
 
 		let rows: Row[];
 		let totalDocs: number;
@@ -418,7 +424,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 			rows = await db.run(select);
 			totalDocs = rows.length;
 		} else {
-			[rows, totalDocs] = await db.batch([select, db.count({ collection: slug, where })]);
+			[rows, totalDocs] = await db.batch([select, db.count({ collection: slug, where, draftSearch })]);
 		}
 		if (draft) rows = await overlayLatest(col, rows);
 		const docs = await readMany(col, rows, req, args, draft);
@@ -782,8 +788,8 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		}
 		let internal: Doc | undefined;
 		if (col.orderable) {
-			// Append: one extra read before the insert (§13.2). Racing creates may share a key.
-			internal = { [ORDER_FIELD]: keyBetween(await db.run(db.maxOrder(slug)), null) };
+			// Append: one extra read before the insert (§13.2).
+			internal = { [ORDER_FIELD]: withRandomTail(keyBetween(await db.run(db.maxOrder(slug)), null)) };
 		}
 		const changed = await persist({ col, id: ulid(), req, opts, incoming: data, latest: null, internal });
 		return (await readMany(col, [changed], req, opts, false))[0];
