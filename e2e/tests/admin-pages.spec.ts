@@ -104,3 +104,17 @@ test('delete asks for confirmation; cancelling keeps the page, accepting deletes
 	const gone = await page.request.get(`/api/collections/pages/${pageId}`);
 	expect(gone.status()).toBe(404);
 });
+
+test('a title that is not in English asks for a slug', async ({ page }) => {
+	const slug = uid('hindi').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+	await page.goto('/admin/collections/pages/create');
+	await hydrated(page);
+	await page.getByLabel('Title').first().fill('हिंदी Blog');
+	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await expect(page.getByText('Type a slug in English letters').first()).toBeVisible();
+	await expect(page).toHaveURL(/\/create$/);
+	await page.locator('input[name="slug"]').fill(slug);
+	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await expect(page).toHaveURL(/\/collections\/pages\/(?!create)[^/]+$/);
+	await expect(page.locator('input[name="slug"]')).toHaveValue(slug);
+});

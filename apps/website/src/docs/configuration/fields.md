@@ -84,7 +84,7 @@ A URL-safe string (lowercase letters, digits and single dashes).
 slug: f.slug({ from: 'title', unique: true, admin: { position: 'sidebar' } }),
 ```
 
-A slug with `from` is optional on create.
+A slug with `from` is optional on create. Slugs use English letters, numbers and hyphens. When the title has letters from another script, kitcms doesn't translate it: publishing asks the editor to type a slug.
 
 ## Numbers, booleans and dates
 

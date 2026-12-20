@@ -17,6 +17,7 @@ export const messages = {
 	maxLength: (n: number) => `Must be at most ${n} character${n === 1 ? '' : 's'}`,
 	email: () => 'Must be a valid email address',
 	slug: () => 'Must be lowercase letters, numbers and single hyphens',
+	slugNeeded: () => 'Type a slug in English letters, such as about-us',
 	number: () => 'Must be a number',
 	integer: () => 'Must be a whole number',
 	min: (n: number) => `Must be at least ${n}`,
@@ -48,6 +49,21 @@ export function slugify(input: string): string {
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '');
+}
+
+/**
+ * The slug to fill in for a title, or `''` when the editor has to type one: the title has letters that
+ * aren't English (accents are fine). Nothing is translated, and no slug is made from just the English part.
+ */
+export function slugFrom(title: string): string {
+	return /(?![a-z])\p{L}/iu.test(title.normalize('NFKD')) ? '' : slugify(title);
+}
+
+/** An empty slug that can't be filled from its `from` field, although that field has a value. */
+function needsSlug(field: Field, data: Record<string, unknown>): boolean {
+	if (field.type !== 'slug' || !field.from || !isEmpty(data[field.name])) return false;
+	const title = data[field.from];
+	return typeof title === 'string' && title.trim() !== '' && slugFrom(title) === '';
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -224,7 +240,8 @@ function walk(
 		if (options.skip?.(path, field)) continue;
 		const value = data[field.name];
 
-		const message = validateValue(field, value, options.draft === true);
+		const draft = options.draft === true;
+		const message = !draft && needsSlug(field, data) ? messages.slugNeeded() : validateValue(field, value, draft);
 		if (message !== null) errors.push({ path, message });
 
 		switch (field.type) {

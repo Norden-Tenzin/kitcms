@@ -3,7 +3,7 @@
 import type { SanitizedField } from '../config/sanitized';
 import { ulid } from '../ulid';
 import { isPlainObject, traverseFieldsSync } from './traverse';
-import { isEmpty, slugify } from './validate';
+import { isEmpty, slugFrom } from './validate';
 
 const hasId = (row: Record<string, unknown>) => typeof row.id === 'string' && row.id !== '';
 
@@ -60,7 +60,7 @@ export async function applyDefaults(
 }
 
 /**
- * For every slug field with `from` whose value is empty, sets it to `slugify(sibling[from])` when
+ * For every slug field with `from` whose value is empty, sets it to `slugFrom(sibling[from])` when
  * that sibling is a non-empty string producing a non-empty slug. Recursive, siblings are within
  * the same container.
  */
@@ -69,7 +69,7 @@ export function fillSlugs(fields: readonly SanitizedField[], data: Record<string
 		if (field.type !== 'slug' || !field.from || !isEmpty(siblingData[field.name])) return;
 		const source = siblingData[field.from];
 		if (typeof source !== 'string' || source === '') return;
-		const slug = slugify(source);
+		const slug = slugFrom(source);
 		if (slug) siblingData[field.name] = slug;
 	});
 }

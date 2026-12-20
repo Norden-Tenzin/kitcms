@@ -21,4 +21,5 @@ Safer migrations, updates and caching.
 - Published lists no longer read the whole table (new index on collections with drafts).
 - Admin search and `like` work with long text and every script. A query with too many conditions is a 400, not a 500.
 - Values of nested fields removed from the config are no longer returned.
+- A title that isn't in English letters no longer saves a page without a slug, or with a slug of only its English part: publishing asks for one.
 - Rich text: node and mark types named like built-in object properties can't crash a page.

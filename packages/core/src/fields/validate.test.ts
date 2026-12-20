@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientField } from '../config/sanitized';
-import { isEmpty, messages, slugify, validateDocument, validateValue } from './validate';
+import { isEmpty, messages, slugFrom, slugify, validateDocument, validateValue } from './validate';
 
 // Literal client fields with defaults filled in.
 const base = (name: string, extra: object = {}) => ({
@@ -24,6 +24,20 @@ describe('helpers', () => {
 		expect(isEmpty(0)).toBe(false);
 		expect(isEmpty(false)).toBe(false);
 		expect(isEmpty([])).toBe(false);
+	});
+	it('slugFrom leaves titles that are not English to the editor', () => {
+		expect(slugFrom('Crème Brûlée 2')).toBe('creme-brulee-2');
+		expect(slugFrom('10% off 🎉')).toBe('10-off');
+		for (const t of ['नमस्ते दुनिया', 'हिंदी Blog 2026', 'Straße', 'Привет', '东京']) expect(slugFrom(t)).toBe('');
+	});
+	it('asks for a slug when the title can not make one', () => {
+		const fields = [text('title'), f('slug', 'slug', { from: 'title' })];
+		const asked = [{ path: 'slug', message: messages.slugNeeded() }];
+		expect(validateDocument(fields, { title: 'हिंदी Blog' })).toEqual(asked);
+		expect(validateDocument(fields, { title: 'हिंदी Blog' }, { draft: true })).toEqual([]);
+		expect(validateDocument(fields, { title: 'हिंदी Blog', slug: 'hindi-blog' })).toEqual([]);
+		expect(validateDocument(fields, { title: 'Hello' })).toEqual([]);
+		expect(validateDocument(fields, {})).toEqual([]);
 	});
 	it('slugify', () => {
 		expect(slugify('Héllo, World!')).toBe('hello-world');
