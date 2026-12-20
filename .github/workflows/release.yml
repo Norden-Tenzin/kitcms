@@ -40,11 +40,15 @@ jobs:
           NPM_CONFIG_PROVENANCE: true
       # The deploy button copies templates/starter from main, so it moves to a version only once npm has it.
       - name: Update the starter template
-        if: steps.changesets.outputs.published == 'true'
+        # `published` isn't set by this changesets version, so: no changesets left means main is released.
+        if: steps.changesets.outputs.hasChangesets == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(node -p "require('./packages/core/package.json').version")
+          if grep -qs "\"@kitcms/core\": \"[^0-9]*$version\"" templates/starter/package.json || git ls-remote --exit-code --heads origin "starter-$version"; then
+            echo "The starter already has $version, or its pull request is open."; exit 0
+          fi
           for _ in $(seq 20); do
             npm view "@kitcms/core@$version" version && npm view "@kitcms/ui@$version" version && break
             sleep 15
