@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
-const TEMPLATES = ['blank', 'website'];
+// `starter` isn't scaffolded: scripts/starter.mjs generates it for the deploy button.
+const TEMPLATES = ['blank', 'website', 'starter'];
 const DEV_READY_TIMEOUT_MS = 90_000;
 const STOP_GRACE_MS = 5_000;
 const MAX_OUTPUT = 200_000;
@@ -141,7 +142,13 @@ async function smokeTemplate(template, tmp, tarballs, createBin) {
 	const app = path.join(tmp, `app-${template}`);
 	let dev = null;
 	try {
-		await step(template, 'scaffold', async () => {
+		if (template === 'starter') {
+			await command(template, 'generate', process.execPath, [
+				path.join(ROOT, 'scripts/starter.mjs'), '--packages', path.dirname(tarballs.get('@kitcms/core')), '--out', app,
+			], ROOT);
+			// As Cloudflare does: only what the lockfile says.
+			await command(template, 'pnpm install --frozen-lockfile', 'pnpm', ['install', '--frozen-lockfile'], app);
+		} else await step(template, 'scaffold', async () => {
 			const r = await exec(
 				process.execPath,
 				[createBin, app, '--template', template, '--yes', '--no-install'],
@@ -152,7 +159,7 @@ async function smokeTemplate(template, tmp, tarballs, createBin) {
 				throw new StepFailure(`no package.json in ${app}`, r.output);
 		});
 
-		await step(template, 'point @kitcms/* at tarballs', async () => {
+		if (template !== 'starter') await step(template, 'point @kitcms/* at tarballs', async () => {
 			const file = path.join(app, 'package.json');
 			const pkg = readJson(file);
 			const overrides = { ...(pkg.pnpm?.overrides ?? {}) };
@@ -166,7 +173,7 @@ async function smokeTemplate(template, tmp, tarballs, createBin) {
 			fs.writeFileSync(file, JSON.stringify(pkg, null, '\t') + '\n');
 		});
 
-		await command(template, 'pnpm install', 'pnpm', ['install', '--no-frozen-lockfile'], app);
+		if (template !== 'starter') await command(template, 'pnpm install', 'pnpm', ['install', '--no-frozen-lockfile'], app);
 
 		// The registry also has @kitcms/* versions, so prove the lockfile points at the tarballs.
 		await step(template, 'lockfile resolves @kitcms/* from tarballs', async () => {
@@ -197,7 +204,7 @@ async function smokeTemplate(template, tmp, tarballs, createBin) {
 		});
 
 		// The scaffolder skips generation with --no-install, so create the initial migration here.
-		await command(template, 'db:generate init', 'pnpm', ['db:generate', 'init'], app);
+		if (template !== 'starter') await command(template, 'db:generate init', 'pnpm', ['db:generate', 'init'], app);
 		await command(template, 'db:migrate (local D1)', 'pnpm', ['db:migrate'], app);
 		await command(template, 'build', 'pnpm', ['build'], app);
 

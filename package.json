@@ -17,7 +17,8 @@
 		"test:e2e": "pnpm --filter e2e test",
 		"changeset": "changeset",
 		"bench:bundle": "node scripts/bench/bundle-size.ts",
-		"smoke:npm": "node scripts/smoke-npm.mjs"
+		"smoke:npm": "node scripts/smoke-npm.mjs",
+		"starter": "node scripts/starter.mjs"
 	},
 	"devDependencies": {
 		"@changesets/cli": "^3.0.3",

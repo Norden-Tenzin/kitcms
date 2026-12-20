@@ -10,7 +10,8 @@ const dest = fileURLToPath(new URL('templates', root));
 rmSync(dest, { recursive: true, force: true });
 cpSync(fileURLToPath(new URL('../../templates', root)), dest, {
 	recursive: true,
-	filter: (src) => !/[\\/](node_modules|\.svelte-kit|\.wrangler|dist)([\\/]|$)/.test(src),
+	// templates/starter is for the deploy button only, and is generated (scripts/starter.mjs).
+	filter: (src) => !/[\\/]templates[\\/]starter([\\/]|$)/.test(src) && !/[\\/](node_modules|\.svelte-kit|\.wrangler|dist)([\\/]|$)/.test(src),
 });
 
 // name → version of every workspace package

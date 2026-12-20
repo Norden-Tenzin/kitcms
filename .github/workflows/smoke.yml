@@ -5,6 +5,7 @@ on:
       - 'packages/**'
       - 'templates/**'
       - 'scripts/smoke-npm.mjs'
+      - 'scripts/starter.mjs'
       - '.github/workflows/smoke.yml'
   workflow_dispatch:
 
