@@ -1,0 +1,31 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "kitcms-starter",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_als"],
+	// Smart Placement runs the Worker near its D1 primary when that beats running near the visitor
+	// (kitcms makes several D1 round trips per request). Combine with D1 read replication.
+	"placement": { "mode": "smart" },
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".svelte-kit/cloudflare",
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "kitcms-starter",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations",
+		},
+	],
+	// Live editing: who is online, and one person per field.
+	"durable_objects": { "bindings": [{ "name": "KITCMS_LIVE", "class_name": "KitcmsLive" }] },
+	"migrations": [{ "tag": "kitcms-live-v1", "new_sqlite_classes": ["KitcmsLive"] }],
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "kitcms-starter",
+		},
+	],
+}
