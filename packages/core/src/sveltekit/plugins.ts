@@ -12,7 +12,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { drizzle } from 'drizzle-orm/d1';
 import { entitled } from '../access/entitlements';
 import { adminAccess } from '../access/engine';
-import { consume, type AuthDb } from '../auth/rate-limit';
+import { consume, ipBucket, type AuthDb } from '../auth/rate-limit';
 import type { PluginEndpointMethod, PluginRequestBody } from '../config/plugin';
 import type { SanitizedPlugin } from '../config/sanitized';
 import { isKitcmsError, ValidationError } from '../errors';
@@ -95,7 +95,7 @@ export function cappedBody(request: Request, max: number): PluginRequestBody {
 
 /** Rate-limit key: plugin + route pattern + client IP (one shared bucket when the IP is unknown). */
 export function rateKey(plugin: string, endpoint: Endpoint, ip: string | null): string {
-	return `kitcms:plugin:${plugin}:${endpoint.method} ${endpoint.segments.join('/')}:ip:${ip ?? 'unknown'}`;
+	return `kitcms:plugin:${plugin}:${endpoint.method} ${endpoint.segments.join('/')}:ip:${ip ? ipBucket(ip) : 'unknown'}`;
 }
 
 export async function handlePluginEndpoint(

@@ -11,7 +11,7 @@
 // FAIL CLOSED: if the limiter can't reach D1 the sign-in is refused (the error propagates). Failing
 // open would let an attacker who can degrade D1 brute-force passwords; failing closed makes a D1
 // outage a login outage, which a D1 outage already is (sessions and users live there too).
-import { sql } from 'drizzle-orm';
+import { lt, sql } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import type { AnyTable } from '../schema/drizzle';
 import { ulid } from '../ulid';
@@ -44,12 +44,26 @@ export function normalizeEmail(email: string): string {
 	return email.trim().toLowerCase();
 }
 
+/** The part of an address one client controls: IPv6 users get a whole /64, so count that. */
+export function ipBucket(ip: string): string {
+	if (!ip.includes(':')) return ip;
+	const [head = '', tail] = ip.toLowerCase().split('::');
+	const left = head ? head.split(':') : [];
+	const right = tail ? tail.split(':') : [];
+	const full = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+	return `${full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
 export function signInKeys(input: { ip: string | null; email: string }): string[] {
 	const keys = [`kitcms:signin:email:${normalizeEmail(input.email)}`];
 	// No IP (local dev without Cloudflare's header): the per-email bucket still applies.
-	if (input.ip) keys.push(`kitcms:signin:ip:${input.ip}`);
+	if (input.ip) keys.push(`kitcms:signin:ip:${ipBucket(input.ip)}`);
 	return keys;
 }
+
+/** Counters untouched for this long are deleted now and then (no window is longer than an hour). */
+const KEEP_MS = 24 * 60 * 60 * 1000;
+const CLEANUP_CHANCE = 0.02;
 
 export type AuthDb = DrizzleD1Database<Record<string, never>>;
 
@@ -75,6 +89,7 @@ export async function consume(
 		})
 		.returning({ count: table.count, lastRequest: table.lastRequest });
 	if (!row) throw new Error('kitcms: rate limiter returned no row.');
+	if (Math.random() < CLEANUP_CHANCE) await db.delete(table).where(lt(table.lastRequest, now - KEEP_MS));
 	return decide({ count: Number(row.count), lastRequest: Number(row.lastRequest) }, rule, now);
 }
 

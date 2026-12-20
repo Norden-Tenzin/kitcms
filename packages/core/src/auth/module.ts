@@ -4,7 +4,11 @@ import { building } from '$app/env';
 import type { RequestEvent } from '@sveltejs/kit';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import type { KitcmsInternals, KitcmsSession, KitcmsUser } from '../sveltekit/index';
-import { getAuth } from './better-auth';
+import { drizzle } from 'drizzle-orm/d1';
+import { getTables } from '../schema/drizzle';
+import { AUTH_TABLES } from '../schema/spec';
+import { getAuth, getD1 } from './better-auth';
+import { checkSignInRateLimit, type AuthDb } from './rate-limit';
 import { toAuthSession, toKitcmsUser } from './session';
 
 import { basePath } from '../sveltekit/base';
@@ -31,6 +35,27 @@ export const PUBLIC_AUTH_PATHS: ReadonlySet<string> = new Set([
 	'/error',
 ]);
 
+/**
+ * The admin form's sign-in limits (per IP and per email) on the raw endpoint too: Better Auth only counts
+ * per IP, so one account could be attacked from many addresses. JSON only, so the email can't be hidden
+ * from this check in another encoding.
+ */
+async function limitSignIn(request: Request, k: KitcmsInternals): Promise<Response | null> {
+	const refuse = (status: number, message: string, headers?: Record<string, string>) =>
+		Response.json({ message }, { status, headers: { 'cache-control': 'no-store', ...headers } });
+	if (request.method !== 'POST') return null;
+	const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+	if (type !== 'application/json') return refuse(415, 'Content-Type must be application/json.');
+	const body = (await request.clone().json().catch(() => null)) as { email?: unknown } | null;
+	if (typeof body?.email !== 'string') return refuse(400, 'An email is required.');
+	const limit = await checkSignInRateLimit(
+		drizzle(getD1(k)) as unknown as AuthDb,
+		getTables(k.config)[AUTH_TABLES.rateLimit]!,
+		{ ip: request.headers.get('cf-connecting-ip'), email: body.email },
+	);
+	return limit.allowed ? null : refuse(429, 'Too many attempts. Try again later.', { 'retry-after': String(limit.retryAfter) });
+}
+
 /** Serves the allowed `<base>/api/auth/*` endpoints with Better Auth; everything else is a 404. */
 export async function handleAuthRoute(
 	event: RequestEvent,
@@ -41,6 +66,10 @@ export async function handleAuthRoute(
 	const sub = path?.slice('/api/auth'.length).replace(/\/+$/, '') ?? '';
 	if (!PUBLIC_AUTH_PATHS.has(sub)) {
 		return Response.json({ error: 'Not found.' }, { status: 404 });
+	}
+	if (sub === '/sign-in/email') {
+		const refused = await limitSignIn(event.request, k);
+		if (refused) return refused;
 	}
 	const auth = getAuth(k, event.url);
 	return svelteKitHandler({ auth, event, resolve, building });

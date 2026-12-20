@@ -16,7 +16,7 @@ import { AUTH_TABLES } from '../schema/spec';
 import type { KitcmsInternals } from '../sveltekit/index';
 import { ulid } from '../ulid';
 import { getD1 } from './better-auth';
-import { consume, normalizeEmail, type AuthDb, type RateRule } from './rate-limit';
+import { consume, ipBucket, normalizeEmail, type AuthDb, type RateRule } from './rate-limit';
 import { toKitcmsUser } from './session';
 import { authContext } from './users';
 
@@ -159,7 +159,7 @@ export async function resetPasswordWithToken(
 		]);
 	}
 	if (input.ip) {
-		const limit = await consume(authDb(k), table(k, AUTH_TABLES.rateLimit), `kitcms:pwuse:ip:${input.ip}`, RESET_USE_RULE);
+		const limit = await consume(authDb(k), table(k, AUTH_TABLES.rateLimit), `kitcms:pwuse:ip:${ipBucket(input.ip)}`, RESET_USE_RULE);
 		if (!limit.allowed) throw new PasswordTokenError('RATE_LIMITED', 'Too many attempts. Try again later.');
 	}
 	const invalid = () => new PasswordTokenError('INVALID_TOKEN', 'This link is invalid or has expired. Ask for a new one.');
@@ -271,7 +271,7 @@ export async function requestPasswordReset(
 	const db = authDb(k);
 	const rl = table(k, AUTH_TABLES.rateLimit);
 	let allowed = (await consume(db, rl, `kitcms:pwreset:email:${email}`, RESET_REQUEST_RULE)).allowed;
-	if (input.ip) allowed = (await consume(db, rl, `kitcms:pwreset:ip:${input.ip}`, RESET_REQUEST_RULE)).allowed && allowed;
+	if (input.ip) allowed = (await consume(db, rl, `kitcms:pwreset:ip:${ipBucket(input.ip)}`, RESET_REQUEST_RULE)).allowed && allowed;
 	if (!allowed) return 'rate-limited';
 
 	const { docs } = (await k.cmsFor(null).find(k.config.authCollection, {

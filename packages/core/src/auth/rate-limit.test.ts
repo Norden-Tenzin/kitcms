@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, normalizeEmail, signInKeys } from './rate-limit';
+import { decide, normalizeEmail, signInKeys, ipBucket } from './rate-limit';
 
 const rule = { max: 5, window: 60 };
 
@@ -28,6 +28,15 @@ describe('signInKeys', () => {
 	});
 	it('skips the ip bucket when unknown', () => {
 		expect(signInKeys({ ip: null, email: 'a@b.co' })).toEqual(['kitcms:signin:email:a@b.co']);
+	});
+});
+
+describe('ipBucket', () => {
+	it('counts an IPv6 /64 as one client and IPv4 addresses one by one', () => {
+		expect(ipBucket('203.0.113.9')).toBe('203.0.113.9');
+		expect(ipBucket('2001:db8:1:1::1')).toBe(ipBucket('2001:0DB8:0001:0001:ffff:1:2:3'));
+		expect(ipBucket('2001:db8:1:1::1')).not.toBe(ipBucket('2001:db8:1:2::1'));
+		expect(ipBucket('::1')).toBe('0:0:0:0::/64');
 	});
 });
 
