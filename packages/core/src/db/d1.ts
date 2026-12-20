@@ -9,7 +9,7 @@ import type { WhereInput } from '../config/where';
 import { QueryError, ValidationError } from '../errors';
 import { getTables, type AnyTable } from '../schema/drizzle';
 import { REFS_TABLE } from '../schema/spec';
-import type { DbAdapter, IncomingRef, Ref, Row, SelectArgs, Stmt, VersionRow } from './adapter';
+import { StaleRowError, type DbAdapter, type IncomingRef, type Ref, type Row, type SelectArgs, type Stmt, type VersionRow } from './adapter';
 import { MAX_IN_VALUES, compileWhere } from './where';
 
 /** Rows per `_refs` insert statement: 5 bound params each, plus the guard, under D1's 100 limit. */
@@ -93,6 +93,8 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 	function mapError(err: unknown): unknown {
 		for (let e: unknown = err, i = 0; e && i < 5; i++) {
 			const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+			if (/integer overflow/.test(msg)) return new StaleRowError('The document changed.');
+			if (/too many SQL variables|Expression tree is too large/.test(msg)) return new QueryError('The query has too many conditions.');
 			const m = /UNIQUE constraint failed: ([^:]+)/.exec(msg);
 			if (m) {
 				// Composite unique indexes report every column; the error goes on the LAST one
@@ -168,8 +170,10 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		const extra = condition(slug, where);
 		const unique = [...new Set(ids)];
 		const queries: Query[] = [];
-		for (let i = 0; i < unique.length; i += MAX_IN_VALUES) {
-			const chunk = unique.slice(i, i + MAX_IN_VALUES);
+		// The extra filter (a read rule) has parameters of its own, and D1 allows 100 per statement.
+		const size = Math.max(1, MAX_IN_VALUES - db.select().from(table).where(extra).toSQL().params.length);
+		for (let i = 0; i < unique.length; i += size) {
+			const chunk = unique.slice(i, i + size);
 			queries.push(
 				db.select().from(table).where(and(inArray(table.id as SQLiteColumn, chunk), extra)),
 			);
@@ -210,6 +214,26 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 			return new DbStmt([db.select().from(table).where(cond).limit(1)], one);
 		}
 		return new DbStmt([db.update(table).set(set as never).where(cond).returning()], one);
+	}
+
+	function assertUnchanged(slug: string, read: Row, latest: VersionRow | null): Stmt<void> {
+		const { col, table } = ctxOf(slug);
+		const ms = (iso: string) => new Date(iso).getTime();
+		const same = [sql`${table.id} = ${read.id}`, sql`${table.updatedAt} = ${ms(read.updatedAt)}`];
+		if (col.versions !== false && col.versions.drafts !== false) {
+			const { table: vt, cols } = versionsOf(slug);
+			same.push(
+				sql`${table[STATUS_FIELD]} = ${read[STATUS_FIELD]}`,
+				sql`(select max(${cols.updatedAt}) from ${vt} where ${cols.parent} = ${read.id} and ${cols.latest} = 1) is ${latest ? ms(latest.updatedAt) : null}`,
+			);
+		}
+		// SQLite can't raise an error outside a trigger. `abs()` of the smallest integer overflows, which
+		// fails the statement and rolls the batch back; one more than that is fine.
+		const q = db
+			.select({ ok: sql`abs(-9223372036854775807 - 1 + count(*))` })
+			.from(table)
+			.where(and(...same));
+		return new DbStmt([q], () => undefined);
 	}
 
 	function del(slug: string, id: string, where?: WhereInput): Stmt<Row | null> {
@@ -374,7 +398,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 			.orderBy(desc(cols.createdAt!), desc(cols.id!))
 			.limit(keep);
 		return new DbStmt(
-			[db.delete(table).where(and(eq(cols.parent!, parent), notInArray(cols.id!, newest)))],
+			[db.delete(table).where(and(eq(cols.parent!, parent), eq(cols.latest!, false), notInArray(cols.id!, newest)))],
 			() => undefined,
 		);
 	}
@@ -450,6 +474,7 @@ export function createD1Adapter(config: SanitizedConfig, d1: D1Database | D1Data
 		count,
 		insert,
 		update,
+		assertUnchanged,
 		delete: del,
 		setRefs,
 		deleteRefsFrom,

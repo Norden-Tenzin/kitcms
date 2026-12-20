@@ -189,6 +189,10 @@ export type AdminDataOf<V extends AdminData['route']['view']> = Extract<
 export interface AdminActionData {
 	/** `save` succeeded (update; create redirects to the new document). */
 	saved?: boolean;
+	/** With `saved`: the document's new `updatedAt`, to send with the next save. */
+	updatedAt?: string;
+	/** `save` refused: someone else changed the document since this form was loaded. */
+	conflict?: boolean;
 	/** `setPassword` succeeded. */
 	passwordChanged?: boolean;
 	/** `forgotPassword` finished: show the neutral "if the account exists" message. */
@@ -221,6 +225,8 @@ export const FORM = {
 	draft: '__draft',
 	/** With `draft`: this is an autosave (updates the latest autosave version in place). */
 	autosave: '__autosave',
+	/** The `updatedAt` of the document the form was loaded with. Empty = save anyway (no conflict check). */
+	updatedAt: '__updatedAt',
 	/** The version to restore (the `restoreVersion` action). */
 	versionId: '__versionId',
 } as const;

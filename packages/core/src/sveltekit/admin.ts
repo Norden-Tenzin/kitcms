@@ -33,7 +33,7 @@ import { adminTitle } from './title';
 import { passwordLink } from './password-link';
 import { isReadOnly } from '../runtime';
 import type { WhereInput } from '../config/where';
-import { isKitcmsError, ReferencedError, ValidationError } from '../errors';
+import { ConflictError, isKitcmsError, ReferencedError, ValidationError } from '../errors';
 import { getKitcms, type KitcmsInternals } from './index';
 
 export type * from '../admin/types';
@@ -517,6 +517,9 @@ function failWith(err: unknown, values?: Record<string, unknown>) {
 	if (err instanceof ValidationError) {
 		return fail(400, { message: err.message, errors: err.errors, values } satisfies AdminActionData);
 	}
+	if (err instanceof ConflictError) {
+		return fail(409, { message: err.message, conflict: true, values } satisfies AdminActionData);
+	}
 	if (err instanceof ReferencedError) {
 		return fail(409, { message: err.message, references: err.references } satisfies AdminActionData);
 	}
@@ -524,11 +527,20 @@ function failWith(err: unknown, values?: Record<string, unknown>) {
 	throw err;
 }
 
-/** `{ draft, autosave }` from the form's submit-button flags (§13.4). Empty without drafts. */
-function draftOptions(col: SanitizedCollection, form: FormData): { draft?: true; autosave?: true } {
-	if (!hasDrafts(col) || !form.has(FORM.draft)) return {};
+/** `{ draft, autosave }` or `{ publish }` from the form's submit-button flags (§13.4). Empty without drafts. */
+function draftOptions(col: SanitizedCollection, form: FormData): { draft?: true; autosave?: true; publish?: true } {
+	if (!hasDrafts(col)) return {};
+	if (!form.has(FORM.draft)) return { publish: true };
 	return form.has(FORM.autosave) ? { draft: true, autosave: true } : { draft: true };
 }
+
+/** The conflict check of a save (`ifUnchangedSince`), unless the form asks to overwrite. */
+function sinceOption(form: FormData): { ifUnchangedSince?: string } {
+	const since = formString(form, FORM.updatedAt);
+	return since ? { ifUnchangedSince: since } : {};
+}
+
+const updatedAtOf = (doc: unknown): string | undefined => (doc as { updatedAt?: string }).updatedAt;
 
 function checkOrigin(event: RequestEvent): void {
 	const origin = event.request.headers.get('origin');
@@ -619,11 +631,11 @@ export const actions: Actions = {
 			const { data, errors } = parseFormData(col.fields, form);
 			if (errors.length > 0) return fail(400, { message: 'Invalid input', errors, values: data } satisfies AdminActionData);
 			try {
-				await cms.updateGlobal(route.global as never, data as never, draftOptions(col, form));
+				const doc = await cms.updateGlobal(route.global as never, data as never, { ...draftOptions(col, form), ...sinceOption(form) });
+				return { saved: true, updatedAt: updatedAtOf(doc) } satisfies AdminActionData;
 			} catch (err) {
 				return failWith(err, data);
 			}
-			return { saved: true } satisfies AdminActionData;
 		}
 		if (route.view !== 'edit' && route.view !== 'create') error(404, 'Not found');
 		const { k, cms } = await requireAdmin(event, route.view);
@@ -656,11 +668,11 @@ export const actions: Actions = {
 		}
 
 		try {
-			await cms.update(col.slug, route.id, data, draftOptions(col, form));
+			const doc = await cms.update(col.slug, route.id, data, { ...draftOptions(col, form), ...sinceOption(form) });
+			return { saved: true, updatedAt: updatedAtOf(doc) } satisfies AdminActionData;
 		} catch (err) {
 			return failWith(err, data);
 		}
-		return { saved: true } satisfies AdminActionData;
 	},
 
 	unpublish: async (event) => {

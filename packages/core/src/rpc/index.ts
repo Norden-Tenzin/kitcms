@@ -64,6 +64,10 @@ export interface RpcWriteOptions {
 	depth?: number;
 	/** Save as a draft (collections/globals with drafts). */
 	draft?: boolean;
+	/** On an update: publish the latest draft merged with the data. */
+	publish?: boolean;
+	/** On an update: the `updatedAt` you read. Fails with `CONFLICT` (409) if the document changed since. */
+	ifUnchangedSince?: string;
 }
 /** Options of `delete`, `move`, `unpublish`. */
 export interface RpcSystemOptions {
@@ -90,7 +94,7 @@ export interface KitcmsRPCMethods {
 	updateGlobal(global: string, data: Record<string, unknown>, options: RpcWriteOptions): Promise<unknown>;
 }
 
-type OptionKey = 'where' | 'sort' | 'limit' | 'page' | 'depth' | 'pagination' | 'as' | 'draft';
+type OptionKey = 'where' | 'sort' | 'limit' | 'page' | 'depth' | 'pagination' | 'as' | 'draft' | 'publish' | 'ifUnchangedSince';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -120,11 +124,13 @@ export function readRpcOptions(
 				args.where = value;
 				break;
 			case 'sort':
-				if (typeof value !== 'string') throw new QueryError('`sort` must be a string.');
-				args.sort = value;
+			case 'ifUnchangedSince':
+				if (typeof value !== 'string') throw new QueryError(`\`${key}\` must be a string.`);
+				args[key] = value;
 				break;
 			case 'pagination':
 			case 'draft':
+			case 'publish':
 				if (typeof value !== 'boolean') throw new QueryError(`\`${key}\` must be a boolean.`);
 				args[key] = value;
 				break;
@@ -193,8 +199,11 @@ function rpcCms(
 	});
 }
 
+/** Access is only skipped for `system`. Left out otherwise: the edge cache never serves a call that sets it. */
+const trusted = (system: boolean) => (system ? { overrideAccess: true } : {});
+
 const FIND_KEYS = ['where', 'sort', 'limit', 'page', 'depth', 'pagination', 'as', 'draft'] as const;
-const WRITE_KEYS = ['as', 'depth', 'draft'] as const;
+const WRITE_KEYS = ['as', 'depth', 'draft', 'publish', 'ifUnchangedSince'] as const;
 const SYSTEM_KEYS = ['as'] as const;
 
 /** Builds the `KitcmsRPC` entrypoint class for a config. */
@@ -208,7 +217,7 @@ export function createKitcmsRPC(config: Config) {
 				const { system, args } = readRpcOptions(options, FIND_KEYS);
 				return await rpcCms(getConfig(), this.env, this.ctx, system).find(requireString(collection, 'collection'), {
 					...args,
-					overrideAccess: system,
+					...trusted(system),
 				} as never);
 			} catch (err) {
 				rethrow(err);
@@ -220,7 +229,7 @@ export function createKitcmsRPC(config: Config) {
 				const { system, args } = readRpcOptions(options, ['where', 'sort', 'depth', 'as', 'draft']);
 				return await rpcCms(getConfig(), this.env, this.ctx, system).findOne(requireString(collection, 'collection'), {
 					...args,
-					overrideAccess: system,
+					...trusted(system),
 				} as never);
 			} catch (err) {
 				rethrow(err);
@@ -232,7 +241,7 @@ export function createKitcmsRPC(config: Config) {
 				const { system, args } = readRpcOptions(options, ['depth', 'as', 'draft']);
 				return await rpcCms(getConfig(), this.env, this.ctx, system).findByID(requireString(collection, 'collection'), requireString(id, 'id'), {
 					...args,
-					overrideAccess: system,
+					...trusted(system),
 				} as never);
 			} catch (err) {
 				rethrow(err);
@@ -244,7 +253,7 @@ export function createKitcmsRPC(config: Config) {
 				const { system, args } = readRpcOptions(options, ['where', 'as']);
 				return await rpcCms(getConfig(), this.env, this.ctx, system).count(requireString(collection, 'collection'), {
 					...args,
-					overrideAccess: system,
+					...trusted(system),
 				} as never);
 			} catch (err) {
 				rethrow(err);
@@ -256,7 +265,7 @@ export function createKitcmsRPC(config: Config) {
 				const { system, args } = readRpcOptions(options, ['depth', 'as', 'draft']);
 				return await rpcCms(getConfig(), this.env, this.ctx, system).findGlobal(requireString(global, 'global'), {
 					...args,
-					overrideAccess: system,
+					...trusted(system),
 				} as never);
 			} catch (err) {
 				rethrow(err);

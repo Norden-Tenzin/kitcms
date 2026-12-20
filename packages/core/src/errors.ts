@@ -9,6 +9,7 @@ export type KitcmsErrorCode =
 	| 'UNAUTHORIZED'
 	| 'NOT_FOUND'
 	| 'REFERENCED'
+	| 'CONFLICT'
 	| 'QUERY';
 
 export class KitcmsError extends Error {
@@ -88,6 +89,14 @@ export class ReferencedError extends KitcmsError {
 		this.name = 'ReferencedError';
 		this.references = references;
 		this.total = total;
+	}
+}
+
+/** The document changed since the caller read it (`ifUnchangedSince`), or kept changing while being written. */
+export class ConflictError extends KitcmsError {
+	constructor(message = 'Someone else changed this since you opened it.') {
+		super('CONFLICT', 409, message);
+		this.name = 'ConflictError';
 	}
 }
 

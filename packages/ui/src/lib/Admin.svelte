@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The admin root. Defines the theme scope (`.kitcms-admin`) and switches on the route view.
 	import './theme.css';
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import Icon from './Icon.svelte';
@@ -258,6 +259,7 @@
 				? String(data.doc.updatedAt ?? '')
 				: ''),
 	);
+	const firstViewKey = untrack(() => viewKey);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- every href comes from ../links, which calls resolve() -->
@@ -428,7 +430,7 @@
 					{:else if list}
 						{#key viewKey}<List data={list} />{/key}
 					{:else if editing}
-						{#key viewKey}<Edit data={editing} {form} {admin} />{/key}
+						{#key viewKey}<Edit data={editing} {form} {admin} seedForm={viewKey === firstViewKey} />{/key}
 					{:else if versions}
 						<Versions data={versions} {form} />
 					{:else if panel}

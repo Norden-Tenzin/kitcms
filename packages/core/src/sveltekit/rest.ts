@@ -79,6 +79,13 @@ function commonOptions(url: URL): { depth?: number; draft?: boolean } {
 	return out;
 }
 
+/** Writes: also `publish=true` (publish the latest draft merged with the body) and `ifUnchangedSince=<updatedAt>`. */
+function writeOptions(url: URL): { depth?: number; draft?: boolean; publish?: boolean; ifUnchangedSince?: string } {
+	const publish = boolParam(url, 'publish', 'true');
+	const since = url.searchParams.get('ifUnchangedSince');
+	return { ...commonOptions(url), ...(publish !== undefined ? { publish } : {}), ...(since !== null ? { ifUnchangedSince: since } : {}) };
+}
+
 /** Drafts are never readable anonymously (same rule as RPC, §13.8). */
 function readOptions(k: KitcmsInternals, url: URL): { depth?: number; draft?: boolean } {
 	const o = commonOptions(url);
@@ -202,7 +209,7 @@ async function route(
 		if (id !== undefined || !has(k.config.globalsBySlug, slug)) throw new HttpError(404, 'Not found.');
 		if (method === 'GET') return json(await call('findGlobal', slug, readOptions(k, url)));
 		if (method === 'PATCH') {
-			const opts = commonOptions(url);
+			const opts = writeOptions(url);
 			const data = await readBody(event.request);
 			return json(await call('updateGlobal', slug, data, opts));
 		}
@@ -224,7 +231,7 @@ async function route(
 			if (slug === k.config.authCollection) {
 				throw new HttpError(405, 'Users are created in the admin.', { allow: 'GET' });
 			}
-			const opts = commonOptions(url);
+			const opts = writeOptions(url);
 			const data = await readBody(event.request);
 			return json(await call('create', slug, data, opts), 201);
 		}
@@ -238,7 +245,7 @@ async function route(
 			return json(doc);
 		}
 		if (method === 'PATCH') {
-			const opts = commonOptions(url);
+			const opts = writeOptions(url);
 			const data = await readBody(event.request);
 			return json(await call('update', slug, id, data, opts));
 		}

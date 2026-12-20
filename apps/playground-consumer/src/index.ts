@@ -81,7 +81,7 @@ async function phase2(cms: Client) {
 	out.anonymousSeesDraft = (await cms.findByID('pages', draft.id)) !== null;
 	out.anonymousDraftRead = await codeOf(cms.findByID('pages', draft.id, { draft: true } as never));
 	out.systemSeesDraft = (await cms.findByID('pages', draft.id, { as: 'system', draft: true }))?.title ?? null;
-	await cms.update('pages', draft.id, { title: 'RPC check (published)' }, { as: 'system' });
+	await cms.update('pages', draft.id, { title: 'RPC check (published)' }, { as: 'system', publish: true });
 	out.anonymousSeesPublished = (await cms.findByID('pages', draft.id))?.title ?? null;
 	await cms.unpublish('pages', draft.id, { as: 'system' });
 	out.anonymousAfterUnpublish = (await cms.findByID('pages', draft.id)) !== null;

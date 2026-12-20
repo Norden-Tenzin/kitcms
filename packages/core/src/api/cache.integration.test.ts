@@ -34,6 +34,11 @@ const config = sanitizeConfig(
 				access: { read: () => true },
 				fields: { title: f.text() },
 			}),
+			collection({
+				slug: 'site-only',
+				access: { read: ({ req }) => req.source !== 'rest' },
+				fields: { title: f.text() },
+			}),
 		],
 	}),
 );
@@ -95,5 +100,17 @@ describe('edge cache in the Local API', () => {
 		expect(batches).toBe(2);
 		expect((await as(null).findByID('posts', post.id))?.title).toBe('pub');
 		await expect(as(null).findByID('posts', post.id, { draft: true })).rejects.toThrow();
+	});
+});
+
+describe('callers with different sources', () => {
+	it('REST never gets the copy a page cached when its own rule denies it', async () => {
+		await as(admin).create('site-only', { title: 'internal' });
+		const from = (source: 'local' | 'rest' | 'rpc') =>
+			createLocalApi({ config, db: createD1Adapter(config, db.d1), user: null, source });
+		expect((await from('local').find('site-only', { limit: 5 })).docs).toHaveLength(1);
+		expect((await from('local').find('site-only', { limit: 5 })).docs).toHaveLength(1);
+		await expect(from('rest').find('site-only', { limit: 5 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+		expect((await from('rpc').find('site-only', { limit: 5 })).docs).toHaveLength(1);
 	});
 });

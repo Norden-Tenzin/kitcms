@@ -35,11 +35,18 @@
 		data,
 		form,
 		admin,
+		seedForm = true,
 	}: {
 		data: AdminDataOf<'create'> | AdminDataOf<'edit'> | AdminDataOf<'global'>;
 		form?: AdminActionData | null;
 		admin?: AdminClientConfig;
+		/**
+		 * Start from the submitted values in `form`: only right on the page load that answers a submit (no JS).
+		 * After a save this view is re-created while `form` still holds the previous, refused submit.
+		 */
+		seedForm?: boolean;
 	} = $props();
+	const seed = untrack(() => (seedForm ? form : null));
 
 	// `global`: the single document of a global (§13.1), edited like a document but never created
 	// or deleted. Its `collection` is the global's client collection.
@@ -57,7 +64,7 @@
 		c.startsWith('_global_') ? (globalLabels.get(c.slice('_global_'.length)) ?? c) : c;
 
 	let values = $state<Record<string, unknown>>(
-		structuredClone(untrack(() => (form?.values ? { ...data.doc, ...form.values } : data.doc))),
+		structuredClone(untrack(() => (seed?.values ? { ...data.doc, ...seed.values } : data.doc))),
 	);
 
 	const errors = $state<Record<string, string>>({});
@@ -66,9 +73,11 @@
 		for (const e of list ?? []) errors[e.path] ??= e.message;
 	}
 	// Seeded for the no-JS reload; the effect applies errors from later enhanced submissions.
-	untrack(() => setErrors(form?.errors));
+	setErrors(seed?.errors);
 	$effect(() => {
-		setErrors(form?.errors);
+		const list = form?.errors;
+		// `setErrors` reads and writes `errors`: tracked, the effect would re-run itself forever.
+		untrack(() => setErrors(list));
 	});
 
 	const readOnly = untrack(() => mode !== 'create' && !data.permissions.update);
@@ -136,10 +145,27 @@
 	);
 	let invite = $state(false);
 
+	// ----- conflicts ----------------------------------------------------------------------------------
+	// The `updatedAt` this form's values come from. The server refuses a save when it is no longer current.
+	let since = $state(untrack(() => (typeof doc?.updatedAt === 'string' ? doc.updatedAt : '')));
+	let conflict = $state(seed?.conflict === true);
+	/** How the refused save was sent, to repeat it. */
+	let refusedAsDraft = false;
+	function saved(result: AdminActionData | undefined) {
+		conflict = false;
+		if (result?.updatedAt) since = result.updatedAt;
+	}
+	function overwrite() {
+		since = '';
+		conflict = false;
+		const draftButton = formEl?.querySelector<HTMLButtonElement>(`button[name="${FORM.draft}"]`);
+		formEl?.requestSubmit(refusedAsDraft ? draftButton : undefined);
+	}
+
 	// ----- autosave ---------------------------------------------------------------------------------
 	let lastSnap = untrack(() => JSON.stringify($state.snapshot(values)));
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	let autosaving = false;
+	let autosaving: Promise<void> | null = null;
 
 	$effect(() => {
 		if (!canAutosave) return;
@@ -152,17 +178,24 @@
 	$effect(() => () => clearTimeout(timer));
 
 	async function autosave() {
-		if (!formEl) return;
+		// A conflict waits for the person to decide.
+		if (!formEl || conflict) return;
 		// Never autosave over a manual submit; try again after the next interval.
 		if (submitting || autosaving) {
 			timer = setTimeout(() => void autosave(), interval);
 			return;
 		}
-		autosaving = true;
+		autosaving = sendAutosave(formEl);
+		await autosaving;
+		autosaving = null;
+	}
+
+	async function sendAutosave(el: HTMLFormElement) {
 		autosaveMsg = 'Saving…';
 		const snap = JSON.stringify($state.snapshot(values));
 		try {
-			const body = new FormData(formEl);
+			const body = new FormData(el);
+			body.set(FORM.updatedAt, since);
 			body.set(FORM.draft, '1');
 			body.set(FORM.autosave, '1');
 			const res = await fetch('?/save', {
@@ -173,14 +206,17 @@
 			const result = deserialize(await res.text());
 			if (result.type === 'success') {
 				lastSnap = snap;
+				saved(result.data as AdminActionData | undefined);
 				autosaveMsg = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+			} else if (result.type === 'failure' && (result.data as AdminActionData | undefined)?.conflict) {
+				conflict = true;
+				refusedAsDraft = true;
+				autosaveMsg = 'Not saved';
 			} else {
 				autosaveMsg = "Couldn't autosave";
 			}
 		} catch {
 			autosaveMsg = "Couldn't autosave";
-		} finally {
-			autosaving = false;
 		}
 	}
 
@@ -269,7 +305,15 @@
 </div>
 
 <div class="messages" aria-live="polite">
-	{#if form?.message}<p class="kc-alert" role="alert" data-testid="error">{form.message}</p>{/if}
+	{#if conflict}
+		<div class="kc-alert" role="alert" data-testid="conflict">
+			<p>Someone else changed this since you opened it. Your changes are not saved yet.</p>
+			<p>
+				<button type="button" class="kc-btn" onclick={() => location.reload()}>Discard mine and reload</button>
+				<button type="button" class="kc-btn" onclick={overwrite}>Save mine anyway</button>
+			</p>
+		</div>
+	{:else if form?.message && !form.conflict}<p class="kc-alert" role="alert" data-testid="error">{form.message}</p>{/if}
 	{#if form?.saved}<p class="kc-alert kc-alert--success" role="status" data-testid="saved">
 			Saved
 		</p>{/if}
@@ -300,7 +344,7 @@
 		action="?/save"
 		novalidate
 		bind:this={formEl}
-		use:enhance={({ cancel, submitter }) => {
+		use:enhance={async ({ cancel, submitter, formData }) => {
 			const asDraft = drafts && submitter?.getAttribute('name') === FORM.draft;
 			if (!validate(asDraft)) {
 				cancel();
@@ -309,13 +353,22 @@
 			}
 			clearTimeout(timer);
 			submitting = true;
+			// An autosave on its way changes `updatedAt`: let it finish, so it isn't mistaken for someone else's.
+			await autosaving;
+			if (mode !== 'create') formData.set(FORM.updatedAt, since);
 			// reset: false. The default form.reset() would wipe the bound fields after a save.
-			return async ({ update }) => {
+			return async ({ update, result }) => {
+				if (result.type === 'success') saved(result.data as AdminActionData | undefined);
+				else if (result.type === 'failure' && (result.data as AdminActionData | undefined)?.conflict) {
+					conflict = true;
+					refusedAsDraft = asDraft;
+				}
 				await update({ reset: false });
 				submitting = false;
 			};
 		}}
 	>
+		{#if mode !== 'create'}<input type="hidden" name={FORM.updatedAt} value={since} />{/if}
 		<div class="main kc-card">
 			{#if collection.upload}
 				<!-- Create: the file must exist first (its metadata fields are required), so uploading
@@ -325,7 +378,10 @@
 					doc={mode === 'edit' ? (doc ?? undefined) : undefined}
 					onuploaded={(uploaded) => {
 						if (mode === 'create') void goto(docHref(collection.slug, String(uploaded.id)));
-						else void invalidateAll();
+						else {
+							if (typeof uploaded.updatedAt === 'string') since = uploaded.updatedAt;
+							void invalidateAll();
+						}
 					}}
 				/>
 			{/if}

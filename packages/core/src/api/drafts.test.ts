@@ -164,6 +164,18 @@ describe('public reads hide drafts', () => {
 	});
 });
 
+describe('who may read drafts', () => {
+	it('only people who may use the admin, even when the read rule is public', async () => {
+		const pub = await cms.create('pages', { title: 'Public' });
+		await cms.update('pages', pub.id, { body: 'UNFINISHED' }, { draft: true });
+		const member = as({ ...editor, id: 'u-member', role: 'member' });
+		expect(await member.findByID('pages', pub.id)).toMatchObject({ title: 'Public' });
+		await expect(member.findByID('pages', pub.id, { draft: true })).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(member.find('pages', { draft: true })).rejects.toBeInstanceOf(ForbiddenError);
+		expect(await as(editor).findByID('pages', pub.id, { draft: true })).toMatchObject({ body: 'UNFINISHED' });
+	});
+});
+
 describe('populate', () => {
 	it('relationship targets only resolve to published documents unless the read is a draft read', async () => {
 		const target = await cms.create('pages', { title: 'Target' }, { draft: true });
@@ -222,7 +234,7 @@ describe('draft saves', () => {
 	it('publishing publishes the latest draft merged with the new data', async () => {
 		const pub = await cms.create('pages', { ...full, body: 'v1' });
 		await cms.update('pages', pub.id, { body: 'draft body', title: 'Draft title' }, { draft: true });
-		const published = await cms.update('pages', pub.id, { views: 3 });
+		const published = await cms.update('pages', pub.id, { views: 3 }, { publish: true });
 		expect(published).toMatchObject({ _status: 'published', body: 'draft body', title: 'Draft title', views: 3 });
 		expect(await anon.findByID('pages', pub.id)).toMatchObject({ title: 'Draft title', views: 3 });
 		const draftRead = await cms.findByID('pages', pub.id, { draft: true });
@@ -231,9 +243,9 @@ describe('draft saves', () => {
 
 	it('publishing requires a complete document', async () => {
 		const d = await cms.create('pages', { body: 'x' }, { draft: true });
-		await expect(cms.update('pages', d.id, {})).rejects.toBeInstanceOf(ValidationError);
+		await expect(cms.update('pages', d.id, {}, { publish: true })).rejects.toBeInstanceOf(ValidationError);
 		expect(await anon.findByID('pages', d.id)).toBeNull();
-		const p = await cms.update('pages', d.id, { title: 'Now valid', items: [{ label: 'a' }] });
+		const p = await cms.update('pages', d.id, { title: 'Now valid', items: [{ label: 'a' }] }, { publish: true });
 		expect(p._status).toBe('published');
 		expect(await anon.findByID('pages', d.id)).toMatchObject({ title: 'Now valid', body: 'x' });
 	});
@@ -250,7 +262,7 @@ describe('draft saves', () => {
 	it('hooks see context.draft on draft saves only', async () => {
 		ctxSeen = [];
 		const d = await cms.create('pages', { title: 'ctx' }, { draft: true });
-		await cms.update('pages', d.id, { title: 'ctx2', items: [{ label: 'a' }] });
+		await cms.update('pages', d.id, { title: 'ctx2', items: [{ label: 'a' }] }, { publish: true });
 		expect(ctxSeen[0]).toMatchObject({ draft: true });
 		expect(ctxSeen[1]?.draft).toBeUndefined();
 	});
@@ -259,6 +271,71 @@ describe('draft saves', () => {
 		const ed = as(editor);
 		const d = await ed.create('pages', { title: 't' }, { draft: true });
 		expect(d.secret).toBeUndefined();
+	});
+});
+
+describe('updates without `draft` or `publish` never publish a draft', () => {
+	it('changes the live content and the pending draft, which stays pending', async () => {
+		const m1 = await cms.create('media', media(), { overrideAccess: true });
+		const pub = await cms.create('pages', { title: 'Live', body: 'live body', views: 0 });
+		await cms.update('pages', pub.id, { body: 'UNFINISHED', cover: m1.id }, { draft: true });
+
+		const out = await cms.update('pages', pub.id, { views: 1 }, { overrideAccess: true });
+		expect(out).toMatchObject({ _status: 'published', body: 'live body', views: 1 });
+		expect(await anon.findByID('pages', pub.id)).toMatchObject({ body: 'live body', views: 1 });
+		expect(await cms.findByID('pages', pub.id, { draft: true })).toMatchObject({ _status: 'draft', body: 'UNFINISHED', views: 1 });
+		expect(await latestFlags('pages_versions', pub.id)).toBe(1);
+		// What only the draft uses is still protected.
+		await expect(cms.delete('media', m1.id)).rejects.toBeInstanceOf(ReferencedError);
+
+		// Publishing later keeps both changes.
+		await cms.update('pages', pub.id, {}, { publish: true });
+		expect(await anon.findByID('pages', pub.id)).toMatchObject({ _status: 'published', body: 'UNFINISHED', views: 1 });
+	});
+
+	it('many small updates never prune the pending draft', async () => {
+		const pub = await cms.create('pages', { title: 'Counter', views: 0 });
+		await cms.update('pages', pub.id, { body: 'keep me' }, { draft: true });
+		for (let i = 1; i <= 7; i++) await cms.update('pages', pub.id, { views: i });
+		expect(await cms.findByID('pages', pub.id, { draft: true })).toMatchObject({ _status: 'draft', body: 'keep me', views: 7 });
+		expect(await versionCount('pages_versions', pub.id)).toBeLessThanOrEqual(5); // max 4 + the draft
+	});
+
+	it('an unpublished document stays unpublished, and an ordinary update of a live one goes live', async () => {
+		const d = await cms.create('pages', { title: 'Never live' }, { draft: true });
+		expect(await cms.update('pages', d.id, { views: 1 })).toMatchObject({ _status: 'draft', views: 1 });
+		expect(await anon.findByID('pages', d.id)).toBeNull();
+		const pub = await cms.create('pages', { title: 'Live' });
+		await cms.update('pages', pub.id, { body: 'b' });
+		expect(await anon.findByID('pages', pub.id)).toMatchObject({ body: 'b' });
+	});
+
+	it('`publish` with `draft` is rejected, and restoring a version publishes it', async () => {
+		const pub = await cms.create('pages', { title: 'One', body: 'old' });
+		await expect(cms.update('pages', pub.id, {}, { publish: true, draft: true })).rejects.toBeInstanceOf(QueryError);
+		const first = (await cms.findVersions('pages', pub.id)).docs[0]!;
+		await cms.update('pages', pub.id, { body: 'pending' }, { draft: true });
+		await cms.restoreVersion('pages', first.id);
+		expect(await anon.findByID('pages', pub.id)).toMatchObject({ body: 'old' });
+		expect(await cms.findByID('pages', pub.id, { draft: true })).toMatchObject({ _status: 'published', body: 'old' });
+	});
+
+	it('`ifUnchangedSince` sees a draft saved by someone else', async () => {
+		const pub = await cms.create('pages', { title: 'Shared' });
+		await cms.update('pages', pub.id, { body: 'theirs' }, { draft: true });
+		await expect(cms.update('pages', pub.id, { title: 'x' }, { draft: true, ifUnchangedSince: pub.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' });
+		await expect(cms.update('pages', pub.id, {}, { publish: true, ifUnchangedSince: pub.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' });
+		const draft = await cms.findByID('pages', pub.id, { draft: true });
+		expect(await cms.update('pages', pub.id, {}, { publish: true, ifUnchangedSince: draft!.updatedAt })).toMatchObject({ body: 'theirs' });
+	});
+
+	it('globals follow the same rule', async () => {
+		await cms.updateGlobal('site', { siteName: 'G live' }, { publish: true });
+		await cms.updateGlobal('site', { siteName: 'G draft' }, { draft: true });
+		await cms.updateGlobal('site', { logo: null });
+		expect(await anon.findGlobal('site')).toMatchObject({ siteName: 'G live' });
+		expect(await cms.findGlobal('site', { draft: true })).toMatchObject({ siteName: 'G draft', _status: 'draft' });
+		await db.d1.batch([db.d1.prepare('delete from _global_site_versions'), db.d1.prepare('delete from _global_site')]);
 	});
 });
 
@@ -274,7 +351,7 @@ describe('unpublish', () => {
 		expect(await cms.findByID('pages', pub.id, { draft: true })).toMatchObject({ title: 'Offline me', body: 'b', _status: 'draft' });
 		expect(await versionCount('pages_versions', pub.id)).toBe(before);
 		// Publishing again brings it back.
-		await cms.update('pages', pub.id, {});
+		await cms.update('pages', pub.id, {}, { publish: true });
 		expect(await anon.findByID('pages', pub.id)).toMatchObject({ title: 'Offline me' });
 	});
 
@@ -337,7 +414,7 @@ describe('versions bookkeeping', () => {
 		expect(await versionCount('pages_versions', d.id)).toBe(4);
 		expect(await latestFlags('pages_versions', d.id)).toBe(1);
 		// Publishing adds a non-autosave version.
-		await cms.update('pages', d.id, {});
+		await cms.update('pages', d.id, {}, { publish: true });
 		const { docs } = await cms.findVersions('pages', d.id, { limit: 2 });
 		expect(docs[0]).toMatchObject({ _status: 'published', autosave: false, latest: true });
 		expect(docs[1]).toMatchObject({ _status: 'draft', autosave: true, latest: false });
@@ -370,7 +447,7 @@ describe('refs', () => {
 		// m1 is published, m2 only in the draft: both protected.
 		await expect(cms.delete('media', m1.id)).rejects.toBeInstanceOf(ReferencedError);
 		await expect(cms.delete('media', m2.id)).rejects.toBeInstanceOf(ReferencedError);
-		await cms.update('pages', page.id, {});
+		await cms.update('pages', page.id, {}, { publish: true });
 		await expect(cms.delete('media', m2.id)).rejects.toBeInstanceOf(ReferencedError);
 		await expect(cms.delete('media', m1.id)).resolves.toBeDefined();
 	});
@@ -390,7 +467,7 @@ describe('globals with drafts', () => {
 		expect(await anon.findGlobal('site')).toMatchObject({ siteName: 'My site' });
 		expect(await cms.findGlobal('site', { draft: true })).toMatchObject({ siteName: 'Draft name', _status: 'draft' });
 
-		const pub = await cms.updateGlobal('site', { siteName: 'Live name' });
+		const pub = await cms.updateGlobal('site', { siteName: 'Live name' }, { publish: true });
 		expect(pub._status).toBe('published');
 		expect(await anon.findGlobal('site')).toMatchObject({ siteName: 'Live name', _status: 'published' });
 

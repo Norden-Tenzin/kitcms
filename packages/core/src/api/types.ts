@@ -83,9 +83,18 @@ export interface DraftReadOption {
 export interface DraftWriteOption {
 	/**
 	 * `true`: save as a draft (published content is untouched; `required`/`minRows` not enforced).
-	 * Default: publish. Ignored without drafts.
+	 * Default: on `create`, publish. On `update`, change only the sent fields: a published document's
+	 * live content changes and a pending draft gets the same change but stays a draft; a document that
+	 * isn't published stays unpublished. Ignored without drafts.
 	 */
 	draft?: boolean;
+	/** `true` on an update: publish the latest draft merged with the data. Not together with `draft`. */
+	publish?: boolean;
+	/**
+	 * On an update: the `updatedAt` of the document you read. If it changed since, nothing is written and
+	 * the update fails with a `ConflictError` (409).
+	 */
+	ifUnchangedSince?: string;
 	/** Admin autosave: update the latest autosave version in place instead of adding one. */
 	autosave?: boolean;
 }

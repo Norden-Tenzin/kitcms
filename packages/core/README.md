@@ -113,7 +113,7 @@ collection({ slug: 'pages', versions: { drafts: { autosave: true }, max: 20 }, f
 ```
 
 - The table holds the **published** state. Reads without `draft: true` only return published documents (also when populating relationships); `draft: true` needs a signed-in user or `overrideAccess`.
-- `cms.update(..., { draft: true })` saves a draft version; `cms.update(...)` without it publishes the latest draft merged with `data`. `cms.unpublish(collection, id)` takes a document offline.
+- `cms.update(..., { draft: true })` saves a draft version; `{ publish: true }` publishes the latest draft merged with `data`; with neither, only the sent fields change and a pending draft stays pending. `cms.unpublish(collection, id)` takes a document offline.
 - `cms.findVersions`, `findVersionByID`, `restoreVersion` (and the `...Global...` variants) need read **and** update access to the document.
 - `versions: true` keeps history only (no drafts, no `_status`).
 

@@ -18,6 +18,8 @@ export interface CacheOptions {
 	/** Default: `caches.default` (Workers Cache API). Injectable for tests. */
 	cache?: Cache;
 	waitUntil?: (p: Promise<unknown>) => void;
+	/** Who reads: part of every key, because access rules and hooks may depend on `req.source`. */
+	source?: string;
 	/** Stable id of the config/schema; part of every key so a new schema never reads old entries. */
 	configId: string;
 	/**
@@ -226,7 +228,7 @@ export function withEdgeCache(
 		try {
 			const token = await gen();
 			if (!token) return call();
-			const hash = await sha256Hex(canonicalize(args));
+			const hash = await sha256Hex(canonicalize([options.source ?? null, args]));
 			const gates = options.gateKey ? `g${await options.gateKey()}/` : '';
 			url = `${ORIGIN}/${encodeURIComponent(options.configId)}/${gates}${token}/${method}/${hash}`;
 		} catch {

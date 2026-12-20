@@ -142,6 +142,6 @@ describe('draft reads', () => {
 	});
 	it('anonymous reads run without overrideAccess', async () => {
 		await stub().findGlobal('site', { depth: 1 });
-		expect(calls[0]!.args[1]).toEqual({ depth: 1, overrideAccess: false });
+		expect(calls[0]!.args[1]).toEqual({ depth: 1 });
 	});
 });

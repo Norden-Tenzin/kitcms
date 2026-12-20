@@ -4,7 +4,8 @@
 //   create:  access(create) → strip unknown → field write access → defaults → slugs
 //            → beforeValidate → validate → beforeChange → D1 (insert + refs, 1 batch)
 //            → afterChange → read pipeline
-//   update:  access(update) → load stored doc (1 round trip) → field write access → merge
+//   update:  access(update) → load stored doc (1 round trip) → field write access → merge (a missing
+//            field keeps its stored value, at every level: ../fields/merge.ts)
 //            → defaults → slugs → beforeValidate → validate → beforeChange
 //            → D1 (update + refs, 1 batch) → afterChange → read pipeline
 //   findGlobal:   access(read) → D1 (1 row, id = slug; missing → static defaults) → read pipeline
@@ -20,14 +21,18 @@
 // Drafts and versions (§13.4): the main table is the PUBLISHED state. Reads without `draft: true`
 // are ANDed with `_status = 'published'` (find, count, populate, globals). Draft reads overlay the
 // latest version when it is newer than the main row. Writes go through `persist`: a draft save
-// adds a version and leaves the main row alone (unless that row is itself only a draft); a save
-// without `draft` publishes. `move` and `unpublish` are meta writes (no version, no `updatedAt`).
+// adds a version and leaves the main row alone (unless that row is itself only a draft). A save
+// without `draft` never publishes unfinished work: on a published document it changes the sent fields
+// in the live row AND in a pending draft, which stays pending; on an unpublished one it saves a draft.
+// `publish: true` publishes the latest draft merged with the data. `move` and `unpublish` are meta
+// writes (no version, no `updatedAt`).
 //
 // Round-trip budget (§11): a depth-1 populated read is 2 sequential D1 round trips; writes are 2
 // (create: 1). Draft reads: findByID/findGlobal 1, find 2.
 
 import type { RequestEvent } from '@sveltejs/kit';
 import {
+	ADMIN_ROLE,
 	adminAccess,
 	applyWriteFieldAccess,
 	assertQueryable,
@@ -45,8 +50,9 @@ import {
 	type SanitizedField,
 } from '../config/sanitized';
 import type { WhereInput } from '../config/where';
-import type { DbAdapter, Ref, Row, Stmt, VersionRow } from '../db/adapter';
+import { StaleRowError, type DbAdapter, type Ref, type Row, type Stmt, type VersionRow } from '../db/adapter';
 import {
+	ConflictError,
 	ForbiddenError,
 	ReadOnlyError,
 	NotFoundError,
@@ -56,6 +62,7 @@ import {
 	type FieldError,
 } from '../errors';
 import { applyDefaults, fillSlugs, stripUnknown } from '../fields/defaults';
+import { mergeFields, pruneUnknown, spellOutCleared } from '../fields/merge';
 import { traverseFields } from '../fields/traverse';
 import { validateDocument } from '../fields/validate';
 import { runFieldHooks, runHooks } from '../hooks/run';
@@ -94,7 +101,7 @@ export interface CmsContext {
 }
 
 type Doc = Record<string, unknown>;
-type Opts = OperationOptions & { depth?: number; draft?: boolean; autosave?: boolean };
+type Opts = OperationOptions & { depth?: number; draft?: boolean; publish?: boolean; autosave?: boolean; ifUnchangedSince?: string };
 /** Internal write kinds: meta writes that neither publish nor add versions. */
 type WriteKind = 'move' | 'unpublish';
 
@@ -102,6 +109,8 @@ const MAX_LIMIT = 1000;
 const DEFAULT_LIMIT = 10;
 const MAX_DEPTH = 2;
 const MAX_VERSIONS_LIMIT = 100;
+/** Tries of an update whose document changes between reading and writing it. */
+const MAX_ATTEMPTS = 5;
 const SYSTEM_KEYS = new Set(['id', 'createdAt', 'updatedAt', ORDER_FIELD, STATUS_FIELD]);
 const PUBLISHED: WhereInput = { [STATUS_FIELD]: { equals: 'published' } };
 
@@ -287,7 +296,8 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		req: KitcmsReq,
 		override: boolean | undefined,
 	): Promise<Doc> {
-		let doc: Doc = await runHooks(col.hooks.beforeRead, { req, doc: row as never }, 'doc');
+		const known = pruneUnknown(col.fields, row) as Row;
+		let doc: Doc = await runHooks(col.hooks.beforeRead, { req, doc: known as never }, 'doc');
 		doc = { ...doc };
 		if (!override) await filterReadableFields(col.fields, doc, req, row.id);
 		await runFieldHooks('afterRead', col.fields, doc, { req, operation: 'read', originalDoc: row });
@@ -363,10 +373,13 @@ export function createLocalApi(ctx: CmsContext): Cms {
 
 	// ----- operations ---------------------------------------------------------------------------
 
-	/** A draft read (§13.4). Anonymous callers can never read drafts, whatever the access rules say. */
-	function draftRead(col: SanitizedCollection, opts: Opts | undefined, req: KitcmsReq): boolean {
+	/**
+	 * A draft read (§13.4). Drafts are for people who may use the admin, whatever the read rule says: a
+	 * public `read` rule must not show unfinished work to every account that can sign in.
+	 */
+	async function draftRead(col: SanitizedCollection, opts: Opts | undefined, req: KitcmsReq): Promise<boolean> {
 		if (opts?.draft !== true || !hasDrafts(col)) return false;
-		if (req.user === null && !opts.overrideAccess) throw new ForbiddenError();
+		if (!opts.overrideAccess && !(await adminAccess(config, req))) throw new ForbiddenError();
 		return true;
 	}
 
@@ -390,7 +403,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const col = collectionOf(slug);
 		const req = makeReq(args);
 		const decision = await access(col, 'read', req, args);
-		const draft = draftRead(col, args, req);
+		const draft = await draftRead(col, args, req);
 		const sort = parseSort(args.sort, col.defaultSort);
 		await assertQueryable(col, args.where as WhereInput | undefined, sort, req, args.overrideAccess);
 		let where = mergeWhere(args.where as WhereInput | undefined, decision);
@@ -431,7 +444,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		if (typeof id !== 'string' || id === '') return null;
 		const req = makeReq(opts);
 		const decision = await access(col, 'read', req, opts, { id });
-		const draft = draftRead(col, opts, req);
+		const draft = await draftRead(col, opts, req);
 		let where = mergeWhere({ id: { equals: id } }, decision);
 		if (hasDrafts(col) && !draft) where = andWhere(where, PUBLISHED);
 		const select = db.select({ collection: slug, where, limit: 1 });
@@ -452,7 +465,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const col = collectionOf(slug);
 		const req = makeReq(args);
 		const decision = await access(col, 'read', req, args);
-		const draft = draftRead(col, args, req);
+		const draft = await draftRead(col, args, req);
 		await assertQueryable(col, args.where, [], req, args.overrideAccess);
 		let where = mergeWhere(args.where, decision);
 		if (hasDrafts(col) && !draft) where = andWhere(where, PUBLISHED);
@@ -468,6 +481,8 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		draft = false,
 	): Promise<Doc> {
 		await applyDefaults(col.fields, data, { operation });
+		// Sign-in looks emails up in lower case, and uniqueness must not depend on case.
+		if (col.auth && typeof data.email === 'string') data.email = data.email.trim().toLowerCase();
 		fillSlugs(col.fields, data);
 		const hookArgs = { req, operation, originalDoc: originalDoc as never };
 		data = await runHooks(col.hooks.beforeValidate, { ...hookArgs, data: data as never }, 'data');
@@ -499,6 +514,12 @@ export function createLocalApi(ctx: CmsContext): Cms {
 	function assertWriteOpts(opts: Opts): void {
 		if (opts.autosave === true && opts.draft !== true) {
 			throw new QueryError('`autosave` requires `draft: true`.');
+		}
+		if (opts.publish === true && opts.draft === true) {
+			throw new QueryError('`publish` and `draft` can not be used together.');
+		}
+		if (opts.ifUnchangedSince !== undefined && Number.isNaN(Date.parse(opts.ifUnchangedSince))) {
+			throw new QueryError('`ifUnchangedSince` must be the `updatedAt` of the document.');
 		}
 	}
 
@@ -571,6 +592,8 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		/** System columns written after the pipeline, e.g. `_order` (never from callers). */
 		internal?: Doc;
 		kind?: WriteKind;
+		/** A pending draft on the published document: gets the same change and stays pending. */
+		pending?: { version: VersionRow; incoming: Doc };
 	}
 
 	/**
@@ -578,7 +601,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 	 * (main row, version rows, refs) → afterChange. Returns the changed document (not yet read).
 	 */
 	async function persist(a: PersistArgs): Promise<Row> {
-		const { col, id, req, opts, original, latest, base, accessWhere, internal, kind } = a;
+		const { col, id, req, opts, original, latest, base, accessWhere, internal, kind, pending } = a;
 		const drafts = hasDrafts(col);
 		const draft = drafts && opts.draft === true;
 		const autosave = draft && opts.autosave === true;
@@ -599,7 +622,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 			return afterChange(col, stored as Row, undefined, req, 'create');
 		}
 
-		const merged = { ...structuredClone(withoutSystem(base ?? original)), ...a.incoming };
+		const merged = mergeFields(col.fields, withoutSystem(base ?? original), a.incoming);
 		const data = await prepareWrite(col, merged, req, 'update', base ?? original, lenient);
 
 		// Strictly newer than every stored value, so the refs guard and the draft overlay can tell.
@@ -623,7 +646,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 					db.setRefs(col.slug, id, extractRefs(col.fields, data), { updatedAt }),
 				];
 			}
-			const [stored] = (await db.batch(stmts)) as [Row | null];
+			const [, stored] = (await db.batch([db.assertUnchanged(col.slug, original, latest), ...stmts])) as [void, Row | null];
 			if (!stored) throw new NotFoundError();
 			return afterChange(col, stored, original, req, 'update');
 		}
@@ -636,13 +659,32 @@ export function createLocalApi(ctx: CmsContext): Cms {
 			if (drafts && !draft) values[STATUS_FIELD] = 'published';
 			stmts.push(db.update(col.slug, id, values, accessWhere));
 		}
-		stmts.push(...versionStmts(col, id, data, draft ? 'draft' : 'published', autosave, latest, updatedAt, false));
-		const refs = mainUpdated
-			? extractRefs(col.fields, data)
-			: unionRefs(extractRefs(col.fields, original), extractRefs(col.fields, data));
+		let pendingData: Doc | undefined;
+		if (pending) {
+			pendingData = mergeFields(col.fields, pending.version.version, pending.incoming);
+			await applyDefaults(col.fields, pendingData, { operation: 'update' });
+			stmts.push(
+				db.insertVersion(col.slug, {
+					id: ulid(), parent: id, version: data, autosave: false, latest: false, createdAt: updatedAt, updatedAt, _status: 'published',
+				}),
+				// Stays newer than the live row, so it is still the pending draft.
+				db.updateVersion(col.slug, pending.version.id, {
+					version: pendingData,
+					updatedAt: new Date(Date.parse(updatedAt) + 1).toISOString(),
+				}),
+				db.pruneVersions(col.slug, id, col.versions === false ? 1 : col.versions.max),
+			);
+		} else {
+			stmts.push(...versionStmts(col, id, data, draft ? 'draft' : 'published', autosave, latest, updatedAt, false));
+		}
+		const refs = pendingData
+			? unionRefs(extractRefs(col.fields, data), extractRefs(col.fields, pendingData))
+			: mainUpdated
+				? extractRefs(col.fields, data)
+				: unionRefs(extractRefs(col.fields, original), extractRefs(col.fields, data));
 		stmts.push(db.setRefs(col.slug, id, refs, { updatedAt: mainUpdated ? updatedAt : original.updatedAt }));
 
-		const results = await db.batch(stmts);
+		const [, ...results] = await db.batch([db.assertUnchanged(col.slug, original, latest), ...stmts]);
 		let stored: Row;
 		if (mainUpdated) {
 			const row = results[0] as Row | null;
@@ -654,6 +696,72 @@ export function createLocalApi(ctx: CmsContext): Cms {
 			if (ORDER_FIELD in original) stored[ORDER_FIELD] = original[ORDER_FIELD];
 		}
 		return afterChange(col, stored, base ?? original, req, 'update');
+	}
+
+	/**
+	 * Runs read → merge → write again when the document changed in between, so updates of different
+	 * fields at the same moment are both kept. Hooks up to `beforeChange` run once per try.
+	 */
+	async function retryStale<T>(attempt: () => Promise<T>): Promise<T> {
+		for (let i = 1; ; i++) {
+			try {
+				return await attempt();
+			} catch (err) {
+				if (!(err instanceof StaleRowError)) throw err;
+				if (i >= MAX_ATTEMPTS) throw new ConflictError('This is being changed by others right now. Try again.');
+			}
+		}
+	}
+
+	/** `ifUnchangedSince`: the caller's copy must be the current one: the latest draft, or the live document for a plain update. */
+	function assertFresh(original: Row, latest: VersionRow | null, opts: Opts): void {
+		if (opts.ifUnchangedSince === undefined) return;
+		const since = Date.parse(opts.ifUnchangedSince);
+		const newest = latest && isNewer(latest, original) ? latest.updatedAt : original.updatedAt;
+		const plain = opts.draft !== true && opts.publish !== true;
+		if (since !== Date.parse(newest) && !(plain && since === Date.parse(original.updatedAt))) throw new ConflictError();
+	}
+
+	/**
+	 * What an update works on (§13.4): the merge base, the options it really runs with, and the incoming
+	 * data after field write access. A write that doesn't say `draft` or `publish` never publishes a draft.
+	 */
+	async function planUpdate(a: {
+		col: SanitizedCollection;
+		id: string;
+		input: Doc;
+		opts: Opts;
+		original: Row;
+		latest: VersionRow | null;
+		kind?: WriteKind;
+		/** The input is the complete content (restoring a version). */
+		whole?: boolean;
+	}): Promise<Pick<PersistArgs, 'req' | 'opts' | 'incoming' | 'base' | 'pending'>> {
+		const { col, id, original, latest, kind } = a;
+		let opts = a.opts;
+		const plain = hasDrafts(col) && !kind && opts.draft !== true && opts.publish !== true;
+		const live = original[STATUS_FIELD] !== 'draft';
+		if (plain && !live) opts = { ...opts, draft: true };
+		const req = writeReq(col, opts);
+		const prepare = async (base: Row) => {
+			const incoming = stripUnknown(col.fields, a.input);
+			spellOutCleared(col.fields, incoming, a.whole);
+			if (!opts.overrideAccess) {
+				await applyWriteFieldAccess(col, col.fields, incoming, 'update', { req, id, root: incoming, topLevel: true }, base);
+			}
+			return incoming;
+		};
+		if (plain && live && latest && isNewer(latest, original)) {
+			return {
+				req,
+				opts,
+				incoming: await prepare(original),
+				base: original,
+				pending: { version: latest, incoming: await prepare(overlay(original, latest)) },
+			};
+		}
+		const base = mergeBase(original, latest, kind);
+		return { req, opts, incoming: await prepare(base), base };
 	}
 
 	async function create(slug: string, input: Doc, opts: Opts = {}) {
@@ -690,6 +798,8 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		internal?: Doc,
 		/** Internal only: `move`/`unpublish` are meta writes (no versions, no publish). */
 		kind?: WriteKind,
+		/** Internal only: `input` is the complete content (`restoreVersion`). */
+		whole?: boolean,
 	) {
 		const col = collectionOf(slug);
 		assertWriteOpts(opts);
@@ -698,22 +808,14 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const decision = await access(col, 'update', req, opts, { id, data: input });
 		const accessWhere = decision === true ? undefined : decision;
 
-		const { original, latest } = await loadBase(col, id, mergeWhere({ id: { equals: id } }, decision));
-		if (!original) throw new NotFoundError();
-		const base = mergeBase(original, latest, kind);
-
-		const incoming = stripUnknown(col.fields, input);
-		if (!opts.overrideAccess) {
-			await applyWriteFieldAccess(
-				col,
-				col.fields,
-				incoming,
-				'update',
-				{ req, id, root: incoming, topLevel: true },
-				base,
-			);
-		}
-		const changed = await persist({ col, id, req, opts, incoming, original, latest, base, accessWhere, internal, kind });
+		const changed = await retryStale(async () => {
+			const { original, latest } = await loadBase(col, id, mergeWhere({ id: { equals: id } }, decision));
+			if (!original) throw new NotFoundError();
+			assertFresh(original, latest, opts);
+			const plan = await planUpdate({ col, id, input, opts: { ...opts, req }, original, latest, kind, whole });
+			if ('role' in plan.incoming && plan.incoming.role !== original.role) await assertNotLastAdmin(col, original, opts);
+			return persist({ col, id, original, latest, accessWhere, internal, kind, ...plan });
+		});
 		return (await readMany(col, [changed], req, opts, false))[0];
 	}
 
@@ -774,7 +876,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const col = globalOf(slug);
 		const req = makeReq(opts);
 		await globalAccess(col, 'read', req, opts, { id: col.globalSlug });
-		const draft = draftRead(col, opts, req);
+		const draft = await draftRead(col, opts, req);
 		const id = col.globalSlug as string;
 		let where: WhereInput = { id: { equals: id } };
 		if (hasDrafts(col) && !draft) where = andWhere(where, PUBLISHED);
@@ -795,7 +897,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		return (await readMany(col, [row], req, opts, draft))[0];
 	}
 
-	async function updateGlobal(slug: string, input: Doc, opts: Opts = {}) {
+	async function updateGlobal(slug: string, input: Doc, opts: Opts = {}, /** Internal only, see `update`. */ whole?: boolean) {
 		const col = globalOf(slug);
 		assertWriteOpts(opts);
 		const req = writeReq(col, opts);
@@ -803,21 +905,20 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const id = col.globalSlug as string;
 		await globalAccess(col, 'update', req, opts, { id, data: input });
 
-		const { original, latest } = await loadBase(col, id, { id: { equals: id } });
-		const base = original ? mergeBase(original, latest, undefined) : undefined;
-
-		const incoming = stripUnknown(col.fields, input);
-		if (!opts.overrideAccess) {
-			await applyWriteFieldAccess(
-				col,
-				col.fields,
-				incoming,
-				original ? 'update' : 'create',
-				{ req, id, root: incoming, topLevel: true },
-				base,
-			);
-		}
-		const changed = await persist({ col, id, req, opts, incoming, original, latest, base });
+		const changed = await retryStale(async () => {
+			const { original, latest } = await loadBase(col, id, { id: { equals: id } });
+			if (original) {
+				assertFresh(original, latest, opts);
+				const plan = await planUpdate({ col, id, input, opts: { ...opts, req }, original, latest, whole });
+				return persist({ col, id, original, latest, ...plan });
+			}
+			// The first save creates the row.
+			const incoming = stripUnknown(col.fields, input);
+			if (!opts.overrideAccess) {
+				await applyWriteFieldAccess(col, col.fields, incoming, 'create', { req, id, root: incoming, topLevel: true }, undefined);
+			}
+			return persist({ col, id, req, opts, incoming, latest });
+		});
 		return (await readMany(col, [changed], req, opts, false))[0];
 	}
 
@@ -915,6 +1016,11 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		return v;
 	}
 
+	/** Restoring replaces the content: it publishes, unless asked for a draft. */
+	function restoreOpts(opts: Opts, req: KitcmsReq): Opts {
+		return { ...opts, req, ...(opts.draft === true ? {} : { publish: true }) };
+	}
+
 	async function findVersionByID(slug: string, versionId: string, opts: Opts = {}) {
 		const col = collectionOf(slug);
 		const req = makeReq(opts);
@@ -927,7 +1033,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const req = makeReq(opts);
 		const v = await loadVersion(col, versionId, req, opts);
 		if (!v) throw new NotFoundError();
-		return update(slug, v.parent, v.version, { ...opts, req });
+		return update(slug, v.parent, v.version, restoreOpts(opts, req), undefined, undefined, true);
 	}
 
 	async function findGlobalVersions(slug: string, args: Opts & Record<string, unknown> = {}) {
@@ -945,7 +1051,19 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const req = makeReq(opts);
 		const v = await loadVersion(col, versionId, req, opts);
 		if (!v || v.parent !== col.globalSlug) throw new NotFoundError();
-		return updateGlobal(slug, v.version, { ...opts, req });
+		return updateGlobal(slug, v.version, restoreOpts(opts, req), true);
+	}
+
+	/**
+	 * Keeps at least one admin: without one nobody can manage users, and with no users left the public
+	 * "create the first admin" page would open again. Trusted code (`overrideAccess`) may do it.
+	 */
+	async function assertNotLastAdmin(col: SanitizedCollection, doc: Row, opts: Opts): Promise<void> {
+		if (!col.auth || opts.overrideAccess || doc.role !== ADMIN_ROLE) return;
+		const others = await db.run(
+			db.count({ collection: col.slug, where: { role: { equals: ADMIN_ROLE }, id: { not_equals: doc.id } } }),
+		);
+		if (others === 0) throw new ForbiddenError('This is the only admin. Make someone else an admin first.');
 	}
 
 	async function remove(slug: string, id: string, opts: Opts = {}) {
@@ -960,6 +1078,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		]);
 		const doc = rows[0];
 		if (!doc) throw new NotFoundError();
+		await assertNotLastAdmin(col, doc, opts);
 		if (incoming.total > 0) {
 			throw new ReferencedError(
 				incoming.refs.map((r) => ({ collection: r.fromCollection, id: r.fromId, path: r.path })),
@@ -998,7 +1117,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		findVersionByID,
 		restoreVersion: write(restoreVersion),
 		findGlobal,
-		updateGlobal: write(updateGlobal),
+		updateGlobal: write((slug: string, input: Doc, opts?: Opts) => updateGlobal(slug, input, opts)),
 		findGlobalVersions,
 		restoreGlobalVersion: write(restoreGlobalVersion),
 	} as unknown as Cms;
@@ -1009,6 +1128,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		api,
 		{ user: ctx.user },
 		{
+			source: ctx.source,
 			ttl: config.cache.ttl,
 			configId: fingerprintOf(config),
 			waitUntil: ctx.waitUntil,

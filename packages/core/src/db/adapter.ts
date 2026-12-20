@@ -66,6 +66,9 @@ export interface VersionRow {
 	updatedAt: string;
 }
 
+/** See `DbAdapter.assertUnchanged`. Internal: the pipeline retries or reports a `ConflictError`. */
+export class StaleRowError extends Error {}
+
 export interface DbAdapter {
 	/** The D1 session bookmark after the queries run so far (`null` without a session or before any query). */
 	bookmark?(): string | null;
@@ -89,6 +92,11 @@ export interface DbAdapter {
 		values: Partial<Row>,
 		where?: WhereInput,
 	): Stmt<Row | null>;
+	/**
+	 * Fails the whole batch with `StaleRowError` (nothing is written) unless the document is still as it
+	 * was read: same `updatedAt` and, with drafts, same `_status` and same latest version. Put it first.
+	 */
+	assertUnchanged(collection: string, read: Row, latest: VersionRow | null): Stmt<void>;
 	/** Deletes one document by id, only if it also matches `where`. Returns it, or `null`. */
 	delete(collection: string, id: string, where?: WhereInput): Stmt<Row | null>;
 

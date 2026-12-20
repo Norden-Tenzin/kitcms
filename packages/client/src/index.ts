@@ -141,6 +141,10 @@ export interface WriteOptions<D extends Depth> {
 	depth?: D;
 	/** Save as a draft (collections/globals with drafts). */
 	draft?: boolean;
+	/** On an update: publish the latest draft merged with the data. */
+	publish?: boolean;
+	/** On an update: the `updatedAt` you read. Fails with `CONFLICT` (409) if the document changed since. */
+	ifUnchangedSince?: string;
 }
 
 /** Where to put a document of an orderable collection. */
