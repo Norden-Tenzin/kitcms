@@ -25,6 +25,9 @@ const button = (label: string) =>
 		label,
 		fields: { label: f.text(), href: href('Link') },
 	});
+/** The one-click button. Shown only once the starter template is published (`src/lib/starter.ts`). */
+const deployButton = () =>
+	f.checkbox({ label: 'Show "Deploy to Cloudflare"', admin: { description: 'Comes first; the primary button becomes a link beside it.' } });
 const isHex = (value: string) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value);
 
 /** Languages the code showcase can highlight (Shiki, at render time on the server). */
@@ -38,11 +41,11 @@ export const CODE_LANGUAGES = ['ts', 'svelte', 'sh', 'jsonc'] as const;
 const Hero = block({
 	slug: 'hero',
 	fields: {
-		eyebrow: f.text({ admin: { description: 'Small line above the headline, e.g. the version.' } }),
+		eyebrow: f.text({ label: 'Note', admin: { description: 'Optional small line under the buttons.' } }),
 		heading: f.text({ required: true }),
 		subheading: f.textarea(),
-		/** Shown with a copy button. */
-		installCommand: f.text({ defaultValue: 'pnpm create kitcms@latest my-site' }),
+		installCommand: f.text({ admin: { description: 'Optional, shown with a copy button.' } }),
+		deployButton: deployButton(),
 		primary: button('Primary button'),
 		secondary: button('Secondary button'),
 	},
@@ -128,6 +131,7 @@ const Cta = block({
 		heading: f.text({ required: true }),
 		text: f.textarea(),
 		installCommand: f.text({ admin: { description: 'Optional, shown with a copy button.' } }),
+		deployButton: deployButton(),
 		primary: button('Primary button'),
 		secondary: button('Secondary button'),
 	},
@@ -139,7 +143,37 @@ const RichText = block({
 	fields: { body: f.richText() },
 });
 
-export const pageBlocks = [Hero, Features, CodeShowcase, HowItWorks, Requirements, Cta, RichText] as const;
+const LiveDemo = block({
+	slug: 'liveDemo',
+	labels: { singular: 'Live editor demo', plural: 'Live editor demos' },
+	// A working miniature of the admin. Its content is in the component.
+	fields: { caption: f.text() },
+});
+
+const Start = block({
+	slug: 'start',
+	labels: { singular: 'Ways to start', plural: 'Ways to start' },
+	// One click or the terminal. The one-click steps are in the component: they describe what it does.
+	fields: {
+		title: f.text({ required: true }),
+		commands: f.textarea({ required: true, admin: { rows: 8 } }),
+	},
+});
+
+const Presence = block({
+	slug: 'presence',
+	labels: { singular: 'Who is editing', plural: 'Who is editing' },
+	fields: { title: f.text({ required: true }), text: f.textarea() },
+});
+
+const LatestRelease = block({
+	slug: 'latestRelease',
+	labels: { singular: 'Latest release', plural: 'Latest release' },
+	// Filled from the newest file in `src/releases/`.
+	fields: { title: f.text({ defaultValue: 'New in', admin: { description: 'The version is added after it.' } }) },
+});
+
+export const pageBlocks = [Hero, LiveDemo, Start, Presence, CodeShowcase, Features, HowItWorks, Requirements, LatestRelease, Cta, RichText] as const;
 
 // ---------------------------------------------------------------------------------------------
 // Config
@@ -166,13 +200,13 @@ export default defineConfig({
 			access: { read: () => true },
 			fields: {
 				title: f.text({ required: true }),
-				// `home` is served at `/`. `docs`, `blog`, `admin` and `api` are taken by routes.
+				// `home` is served at `/`. `docs`, `blog`, `whats-new`, `admin` and `api` are taken by routes.
 				slug: f.slug({
 					from: 'title',
 					unique: true,
 					validate: (value) =>
 						!value ||
-						!['docs', 'blog', 'admin', 'api'].includes(value) ||
+						!['docs', 'blog', 'whats-new', 'admin', 'api'].includes(value) ||
 						'This slug is used by a route. Pick another.',
 					admin: { position: 'sidebar' },
 				}),
@@ -181,7 +215,7 @@ export default defineConfig({
 		}),
 		collection({
 			slug: 'posts',
-			labels: { singular: 'Post', plural: 'Changelog & blog' },
+			labels: { singular: 'Post', plural: 'Blog' },
 			versions: { drafts: true },
 			defaultSort: '-publishedAt',
 			admin: { useAsTitle: 'title', defaultColumns: ['title', 'slug', 'publishedAt', '_status'] },
@@ -280,7 +314,7 @@ export default defineConfig({
 				},
 				// Docs are prerendered Markdown, not CMS docs. `docsPaths` is a build-time list (a virtual
 				// module filled from the file names in `src/docs/`), so no Markdown reaches the Worker.
-				paths: ['/blog', '/docs', ...docsPaths],
+				paths: ['/whats-new', '/blog', '/docs', ...docsPaths],
 			},
 			robots: true,
 		}),

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import Link from './Link.svelte';
+	import { DEPLOY_URL, starterReady } from './starter';
 	import { isActive, type Shell } from './shell';
 
 	let { shell }: { shell: Shell } = $props();
@@ -36,6 +37,14 @@
 	function onKeydown(event: KeyboardEvent) {
 		if (open && event.key === 'Escape') open = false;
 	}
+
+	// Only the most specific match is the current page: "Quickstart" is also under "Docs".
+	const current = $derived(
+		shell.nav
+			.map((item) => item.href)
+			.filter((href) => isActive(href, page.url.pathname))
+			.sort((a, b) => b.length - a.length)[0],
+	);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -49,7 +58,7 @@
 					<li>
 						<Link
 							href={item.href}
-							aria-current={isActive(item.href, page.url.pathname) ? 'page' : undefined}
+							aria-current={item.href === current ? 'page' : undefined}
 						>
 							{item.label}
 						</Link>
@@ -77,6 +86,7 @@
 					{/if}
 				</svg>
 			</button>
+			{#if starterReady}<Link href={DEPLOY_URL} class="btn deploy">Deploy</Link>{/if}
 			<button
 				type="button"
 				class="tool menu"
@@ -95,7 +105,7 @@
 		position: sticky;
 		top: 0;
 		z-index: 30;
-		background: var(--surface);
+		background: var(--bg);
 	}
 	.bar {
 		display: flex;
@@ -109,9 +119,13 @@
 		align-items: center;
 		min-height: 2.75rem;
 		margin-right: auto;
-		font-size: 1.3rem;
-		font-weight: 750;
-		letter-spacing: -0.03em;
+		font-family: var(--font-mark);
+		font-size: 1.5rem;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		line-height: 1;
+		text-transform: uppercase;
+		color: light-dark(#4a4a55, #e4e4ea);
 		text-decoration: none;
 	}
 	.tools {
@@ -136,7 +150,17 @@
 		cursor: pointer;
 	}
 	.tool:hover {
-		background: var(--surface-2);
+		background: var(--surface);
+	}
+	.tools :global(.deploy) {
+		min-height: 2.75rem;
+		margin-left: 0.25rem;
+		padding: 0.25em 1.25em;
+	}
+	@media (max-width: 47.999rem) {
+		.tools :global(.deploy) {
+			display: none;
+		}
 	}
 	.menu {
 		display: none;
@@ -159,7 +183,7 @@
 		text-decoration: none;
 	}
 	li :global(a:hover) {
-		background: var(--surface-2);
+		background: var(--surface);
 	}
 	li :global(a[aria-current='page']) {
 		color: var(--accent);

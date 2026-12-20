@@ -14,6 +14,10 @@ export default defineAdmin({
 			requirements: preview,
 			cta: preview,
 			richText: preview,
+			liveDemo: preview,
+			start: preview,
+			presence: preview,
+			latestRelease: preview,
 		},
 	},
 });

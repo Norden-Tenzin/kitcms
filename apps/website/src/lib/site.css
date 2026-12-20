@@ -4,11 +4,13 @@
    The accent can be overridden from the `site` global (see `theme.ts`), which sets `--accent-light-o`
    and `--accent-dark-o` inline. Use tokens in components; keep colour literals here.
 
-   Art direction: calm and exact. One typeface (Hanken Grotesk) plus JetBrains Mono for code only.
-   Flat fields of tone separate sections (no rules, no shadows, no gradients). One accent, a deep
-   teal on light and a mint on dark. Code colours follow GitHub light/dark, like the docs' Shiki. */
+   Art direction: white, dark grey and one orange (Svelte's #ff3e00). Hanken Grotesk for everything,
+   JetBrains Mono for code, Overpass for the KITCMS wordmark only. Flat fields of tone separate
+   sections (no rules, no shadows, no gradients). `--brand` fills large fields; `--accent` is the
+   darker orange for buttons and links, because small white text on the brand orange is too faint. */
 @import '@fontsource-variable/hanken-grotesk/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource/overpass/latin-600.css';
 
 /* Metric-adjusted system fallback, so the swap to the web font barely moves the layout. */
 @font-face {
@@ -28,22 +30,37 @@
 	line-gap-override: 0%;
 }
 
+/* The admin preview runs in its own document, without the public site's `app.css`. `light-dark()` only
+   resolves where a `color-scheme` is set on the same element or above it. */
+.kitcms-preview {
+	color-scheme: light dark;
+	overflow-wrap: break-word;
+}
+.kitcms-preview :where(*, *::before, *::after) {
+	box-sizing: border-box;
+}
+
 /* Tokens are `light-dark(light, dark)`, resolved by `color-scheme`: the system setting by default,
    `:root[data-theme]` (see `app.css`) when forced, and `.tone-dark` flips one section to dark. */
 .site,
 .kitcms-preview {
-	--bg: light-dark(#f5f6f4, #0c1110);
-	--fg: light-dark(#0f1714, #e9f0ed);
-	--muted: light-dark(#4a5651, #9fb0aa);
-	--line: light-dark(#d3d9d5, #26302d);
-	--surface: light-dark(#e9ece8, #141b19);
-	--surface-2: light-dark(#dce1dd, #1d2623);
-	--code-bg: light-dark(#ffffff, #0a0e0d);
-	--accent: light-dark(var(--accent-light-o, #0a6b5a), var(--accent-dark-o, #3fd2b0));
-	--accent-ink: light-dark(#ffffff, #07130f);
+	--bg: light-dark(#ffffff, #17171b);
+	--fg: light-dark(#24242b, #f3f3f6);
+	--muted: light-dark(#55555f, #b4b4bf);
+	--line: light-dark(#dcdce2, #383841);
+	--surface: light-dark(#f3f3f5, #212127);
+	--surface-2: light-dark(#e5e5ea, #2e2e36);
+	--code-bg: light-dark(#ffffff, #101013);
+	/* always dark: terminal and docs code, the services section */
+	--slab: light-dark(#24242b, #101013);
+	--slab-fg: #f6f6f8;
+	--brand: #ff3e00;
+	--brand-ink: #1b1b21;
+	--accent: light-dark(var(--accent-light-o, #d43500), var(--accent-dark-o, #ff6a38));
+	--accent-ink: light-dark(#ffffff, #1b1b21);
 	/* the accent as it reads on the inverted slab (install command) */
-	--accent-alt: light-dark(var(--accent-dark-o, #3fd2b0), var(--accent-light-o, #0a6b5a));
-	--accent-alt-ink: light-dark(#07130f, #ffffff);
+	--accent-alt: light-dark(var(--accent-dark-o, #ff6a38), var(--accent-light-o, #d43500));
+	--accent-alt-ink: light-dark(#1b1b21, #ffffff);
 
 	/* code colours: GitHub light / dark, like the docs' Shiki themes */
 	--tok-comment: light-dark(#5a626b, #8b949e);
@@ -58,13 +75,14 @@
 
 	--radius: 0.5rem;
 	--font-sans: 'Hanken Grotesk Variable', 'Hanken Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--font-mark: 'Overpass', var(--font-sans);
 	--font-mono: 'JetBrains Mono Variable', 'Mono Fallback', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
 	--gutter: clamp(1rem, 0.4rem + 3vw, 2.5rem);
-	--max: 72rem;
+	--max: 85rem;
 	--measure: 42rem;
 	--section: clamp(4rem, 2.5rem + 7vw, 8.5rem);
-	--header-h: 3.5rem;
+	--header-h: 4.5rem;
 
 	background: var(--bg);
 	color: var(--fg);

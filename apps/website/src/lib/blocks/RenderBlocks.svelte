@@ -6,8 +6,12 @@
 	import Features from './Features.svelte';
 	import Hero from './Hero.svelte';
 	import HowItWorks from './HowItWorks.svelte';
+	import LatestRelease from './LatestRelease.svelte';
+	import LiveDemo from './LiveDemo.svelte';
+	import Presence from './Presence.svelte';
 	import Requirements from './Requirements.svelte';
 	import RichTextBlock from './RichTextBlock.svelte';
+	import Start from './Start.svelte';
 	import type { PageBlock } from './types';
 
 	let { blocks }: { blocks: PageBlock[] } = $props();
@@ -28,5 +32,13 @@
 		<Cta {block} />
 	{:else if block.blockType === 'richText'}
 		<RichTextBlock {block} />
+	{:else if block.blockType === 'latestRelease'}
+		<LatestRelease {block} />
+	{:else if block.blockType === 'liveDemo'}
+		<LiveDemo {block} />
+	{:else if block.blockType === 'presence'}
+		<Presence {block} />
+	{:else if block.blockType === 'start'}
+		<Start {block} />
 	{/if}
 {/each}

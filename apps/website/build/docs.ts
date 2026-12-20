@@ -19,6 +19,11 @@ import type { Plugin as VitePlugin } from 'vite';
 import { sections } from '../src/docs/sections.ts';
 
 const VIRTUAL_DOCS = 'virtual:kitcms-docs';
+// `src/releases/<version>.md`, for /whats-new (prerendered). The small `latest` module holds only the
+// newest release's highlights, so the landing page can show them without any Markdown in the Worker.
+const VIRTUAL_RELEASES = 'virtual:kitcms-releases';
+const VIRTUAL_LATEST = 'virtual:kitcms-latest-release';
+const RELEASES_DIR = 'src/releases';
 // The docs URL list is a committed file, not a virtual module: the `kitcms` CLI loads
 // `kitcms.config.ts` (which feeds it to the sitemap) without this plugin. Rewritten only when it
 // changes, on every build and on docs edits in dev, so a deploy build is always current.
@@ -147,7 +152,7 @@ const rehypeToc: Plugin<[Toc[]], Root> = (toc) => (tree) => {
 };
 
 /** `./foo.md`, `../section/page.md#x` -> `/docs/...`. Fails the build on a missing target. */
-const rehypeDocLinks: Plugin<[{ from: SourceFile; byRel: Map<string, SourceFile> }], Root> = ({ from, byRel }) => (tree) => {
+const rehypeDocLinks: Plugin<[{ from: Pick<SourceFile, 'rel'>; byRel: Map<string, SourceFile> }], Root> = ({ from, byRel }) => (tree) => {
 	visit(tree, 'element', (node: Element) => {
 		if (node.tagName !== 'a' || typeof node.properties.href !== 'string') return;
 		const href = node.properties.href;
@@ -161,14 +166,14 @@ const rehypeDocLinks: Plugin<[{ from: SourceFile; byRel: Map<string, SourceFile>
 	});
 };
 
-async function render(file: SourceFile, byRel: Map<string, SourceFile>) {
+async function render(file: Pick<SourceFile, 'rel' | 'body'>, byRel: Map<string, SourceFile>, idPrefix = '') {
 	const toc: Toc[] = [];
 	const out = await unified()
 		.use(remarkParse)
 		.use(remarkGfm)
 		.use(remarkRehype)
 		.use(rehypeDocLinks, { from: file, byRel })
-		.use(rehypeSlug)
+		.use(rehypeSlug, { prefix: idPrefix })
 		.use(rehypeToc, toc)
 		.use(rehypeAutolinkHeadings, {
 			behavior: 'append',
@@ -198,9 +203,37 @@ async function render(file: SourceFile, byRel: Map<string, SourceFile>) {
 	return { html: String(out), toc };
 }
 
+const versionParts = (v: string) => v.split('.').map(Number);
+function newerFirst(a: string, b: string) {
+	const [x, y] = [versionParts(a), versionParts(b)];
+	return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!;
+}
+
+/** Release notes: frontmatter `title`, `summary`, optional `date` (no date = not released yet) and `highlights`. */
+async function buildReleases(dir: string, byRel: Map<string, SourceFile>) {
+	const releases = await Promise.all(
+		walk(dir).map(async (full) => {
+			const rel = `../releases/${path.basename(full)}`;
+			const version = path.basename(full, '.md');
+			if (!/^\d+\.\d+\.\d+$/.test(version)) fail(rel, 'the file name must be a version, such as `0.2.0.md`.');
+			const parsed = matter(readFileSync(full, 'utf8'));
+			const data = parsed.data as Record<string, unknown>;
+			if (typeof data.title !== 'string' || typeof data.summary !== 'string') fail(rel, 'frontmatter `title` and `summary` are required.');
+			const date = data.date instanceof Date ? data.date.toISOString().slice(0, 10) : null;
+			if (data.date !== undefined && !date) fail(rel, 'frontmatter `date` must be YYYY-MM-DD.');
+			const highlights = (Array.isArray(data.highlights) ? data.highlights : []) as { title: string; text: string }[];
+			if (highlights.some((x) => typeof x?.title !== 'string' || typeof x?.text !== 'string')) fail(rel, 'every highlight needs a `title` and a `text`.');
+			const { html } = await render({ rel, body: parsed.content }, byRel, `v${version.replaceAll('.', '-')}-`);
+			return { version, title: data.title, summary: data.summary, date, highlights, html };
+		}),
+	);
+	return releases.sort((a, b) => newerFirst(a.version, b.version));
+}
+
 async function buildDocs(docsDir: string, repoPrefix: string) {
 	const files = readSources(docsDir, repoPrefix);
 	const byRel = new Map(files.map((f) => [f.rel, f]));
+	const releases = await buildReleases(path.join(docsDir, '../../', RELEASES_DIR), byRel);
 	const rendered = await Promise.all(files.map((f) => render(f, byRel)));
 	const htmlOf = new Map(files.map((f, i) => [f, rendered[i]!]));
 
@@ -240,6 +273,7 @@ async function buildDocs(docsDir: string, repoPrefix: string) {
 		})),
 		pages,
 		paths: flat.map((f) => f.url),
+		releases,
 	};
 }
 
@@ -263,13 +297,14 @@ export function kitcmsDocs(): VitePlugin {
 			repoPrefix = `${path.relative(dir, root).split(path.sep).join('/') || '.'}/${DOCS_DIR}`.replace(/^\.\//, '');
 		},
 		configureServer(s) {
-			s.watcher.add(docsDir());
+			const releasesDir = path.join(root, RELEASES_DIR);
+			s.watcher.add([docsDir(), releasesDir]);
 			const onChange = (file: string) => {
 				const f = path.resolve(file);
-				if (!f.startsWith(docsDir() + path.sep) && f !== path.join(root, 'src/docs/sections.ts')) return;
+				if (!f.startsWith(docsDir() + path.sep) && !f.startsWith(releasesDir + path.sep) && f !== path.join(root, 'src/docs/sections.ts')) return;
 				cache = undefined;
 				void get().then((d) => writePaths(root, d.paths), (err: unknown) => s.config.logger.error(String(err)));
-				for (const id of [`\0${VIRTUAL_DOCS}`]) {
+				for (const id of [VIRTUAL_DOCS, VIRTUAL_RELEASES, VIRTUAL_LATEST].map((v) => `\0${v}`)) {
 					const mod = s.moduleGraph.getModuleById(id);
 					if (mod) s.moduleGraph.invalidateModule(mod);
 				}
@@ -282,12 +317,17 @@ export function kitcmsDocs(): VitePlugin {
 			writePaths(root, (await get()).paths);
 		},
 		resolveId(id) {
-			if (id === VIRTUAL_DOCS) return `\0${id}`;
+			if (id === VIRTUAL_DOCS || id === VIRTUAL_RELEASES || id === VIRTUAL_LATEST) return `\0${id}`;
 		},
 		async load(id) {
 			if (id === `\0${VIRTUAL_DOCS}`) {
 				const d = await get();
 				return `export const nav = ${JSON.stringify(d.nav)};\nexport const pages = ${JSON.stringify(d.pages)};`;
+			}
+			if (id === `\0${VIRTUAL_RELEASES}`) return `export const releases = ${JSON.stringify((await get()).releases)};`;
+			if (id === `\0${VIRTUAL_LATEST}`) {
+				const r = (await get()).releases[0];
+				return `export const latest = ${JSON.stringify(r ? { version: r.version, highlights: r.highlights } : null)};`;
 			}
 		},
 	};

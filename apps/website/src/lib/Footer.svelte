@@ -19,7 +19,7 @@
 				</nav>
 			{/each}
 		</div>
-		{#if shell.note}<p class="note">{shell.note}</p>{/if}
+		<p class="note">{shell.note} Not affiliated with the Svelte team or Cloudflare.</p>
 	</div>
 	<p class="mark" aria-hidden="true">{shell.siteName}</p>
 </footer>
@@ -67,16 +67,15 @@
 	.mark {
 		margin: clamp(1.5rem, 1rem + 3vw, 3.5rem) 0 0;
 		padding-inline: var(--gutter);
-		max-width: var(--max);
-		margin-inline: auto;
-		font-size: clamp(4rem, 22vw, 17rem);
-		font-weight: 800;
-		letter-spacing: -0.06em;
-		line-height: 0.8;
+		font-family: var(--font-mark);
+		font-size: 23.6vw;
+		font-weight: 600;
+		letter-spacing: 0.05em;
+		line-height: 1;
+		text-transform: uppercase;
 		white-space: nowrap;
 		overflow: hidden;
-		color: var(--surface-2);
+		color: var(--brand);
 		user-select: none;
-		translate: 0 0.04em;
 	}
 </style>

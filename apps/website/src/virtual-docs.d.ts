@@ -34,3 +34,23 @@ declare module 'virtual:kitcms-docs' {
 	export const nav: DocsNavSection[];
 	export const pages: Record<string, DocsPage>;
 }
+
+declare module 'virtual:kitcms-releases' {
+	export interface Release {
+		version: string;
+		title: string;
+		summary: string;
+		/** `YYYY-MM-DD`, or null when it is not released yet. */
+		date: string | null;
+		highlights: { title: string; text: string }[];
+		/** Rendered at build time. Trusted: it comes from files in this repository. */
+		html: string;
+	}
+	/** Newest first. */
+	export const releases: Release[];
+}
+
+declare module 'virtual:kitcms-latest-release' {
+	/** Only what the landing page shows. */
+	export const latest: { version: string; highlights: { title: string; text: string }[] } | null;
+}

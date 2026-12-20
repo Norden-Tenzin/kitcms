@@ -117,7 +117,7 @@
 
 <style>
 	.docs {
-		--code-bg-docs: var(--code-bg);
+		--code-bg-docs: var(--slab);
 	}
 
 	/* ---- Mobile bar + drawer ---- */
@@ -209,7 +209,7 @@
 		min-height: 2.75rem;
 		padding: 0 0.75rem;
 		border-radius: 0.6rem;
-		color: var(--muted);
+		color: var(--fg);
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}
@@ -218,7 +218,7 @@
 		color: var(--fg);
 	}
 	.sidebar li :global(a[aria-current='page']) {
-		background: var(--surface-2);
+		background: light-dark(#ffe4d9, #4a2417);
 		color: var(--fg);
 		font-weight: 650;
 	}
@@ -318,7 +318,7 @@
 	.content :global(.doc li) {
 		margin-bottom: 0.4em;
 	}
-	.content :global(.doc a:not(.anchor)) {
+	.content :global(.doc a:not(.anchor, .deploy)) {
 		color: var(--accent);
 	}
 	.content :global(.doc blockquote) {
@@ -367,18 +367,20 @@
 		margin: 0 0 1.5em;
 		border-radius: 0.75rem;
 		background: var(--code-bg-docs);
+		color: var(--slab-fg);
 		overflow: hidden;
 	}
 	.content :global(.code-title) {
 		padding: 0.6rem 1.25rem;
-		background: var(--surface-2);
+		background: #33333c;
 		font-family: var(--font-mono);
 		font-size: 0.8125rem;
-		color: var(--muted);
+		color: var(--slab-fg);
 		overflow-wrap: anywhere;
 	}
 	.content :global(.code-block pre) {
 		margin: 0;
+		tab-size: 2;
 		padding: 1.1rem 1.25rem;
 		overflow-x: auto;
 		background: transparent !important;
@@ -411,25 +413,21 @@
 		padding: 0 1rem;
 		border: 0;
 		background: transparent;
-		color: var(--muted);
+		color: #c9c9d2;
 		font: inherit;
 		font-size: 0.875rem;
 		font-weight: 650;
 		cursor: pointer;
 	}
 	.content :global(.copy-btn:hover) {
-		color: var(--fg);
+		color: #fff;
 	}
-	/* Shiki dual themes: both colour sets are CSS variables; the theme picks one. */
+	.content :global(.code-block :focus-visible) {
+		outline-color: #fff;
+		outline-offset: -3px;
+	}
+	/* Code is dark in both themes, so only Shiki's dark colours are used. */
 	.content :global(.shiki span) {
-		color: var(--shiki-light);
-	}
-	@media (prefers-color-scheme: dark) {
-		:global(:root:not([data-theme='light'])) .content :global(.shiki span) {
-			color: var(--shiki-dark);
-		}
-	}
-	:global(:root[data-theme='dark']) .content :global(.shiki span) {
 		color: var(--shiki-dark);
 	}
 </style>

@@ -16,8 +16,10 @@
 			{#each block.items ?? [] as item, i (item?.id ?? i)}
 				<li>
 					<h3>{item?.name ?? ''}</h3>
-					{#if item?.why}<p class="why">{item.why}</p>{/if}
-					{#if item?.href}<Link href={item.href} class="more">Learn more</Link>{/if}
+					<div>
+						{#if item?.why}<p class="why">{item.why}</p>{/if}
+						{#if item?.href}<Link href={item.href} class="more">Learn more</Link>{/if}
+					</div>
 				</li>
 			{/each}
 		</ul>
@@ -26,39 +28,52 @@
 
 <style>
 	.requirements {
-		background: var(--surface);
+		background: var(--slab);
+		color: var(--slab-fg);
 	}
 	header {
-		margin-bottom: clamp(2rem, 1rem + 3vw, 3.5rem);
+		margin-bottom: clamp(2rem, 1rem + 2.5vw, 3rem);
 	}
 	header :global(.lead) {
-		max-width: 36rem;
+		max-width: 38rem;
+		color: var(--slab-fg);
 	}
 	.list {
 		display: grid;
-		gap: 2.5rem 3rem;
+		gap: 1.375rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
+	li {
+		display: grid;
+		align-items: baseline;
+		gap: 0.25rem 3rem;
+	}
 	h3 {
-		font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2.2rem);
-		letter-spacing: -0.03em;
+		margin: 0;
+		color: #ff6a38;
+		font-size: clamp(2rem, 4.6vw, 4rem);
+		font-weight: 700;
+		letter-spacing: -0.035em;
+		line-height: 1.05;
 	}
 	.why {
-		margin-bottom: 0.5rem;
-		color: var(--muted);
+		margin: 0;
+		font-size: 1.1875rem;
 	}
 	li :global(.more) {
 		display: inline-flex;
 		align-items: center;
 		min-height: 2.75rem;
-		color: var(--accent);
 		font-weight: 650;
 	}
-	@media (min-width: 48rem) {
-		.list {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+	.requirements :global(a:focus-visible) {
+		outline-color: #fff;
+	}
+	@media (min-width: 64rem) {
+		li {
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
 		}
 	}
 </style>

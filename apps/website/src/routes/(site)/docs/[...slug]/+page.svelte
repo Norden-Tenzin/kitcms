@@ -1,6 +1,8 @@
 <script lang="ts">
+	import DeployButton from '#lib/DeployButton.svelte';
 	import Link from '#lib/Link.svelte';
 	import { GITHUB } from '#lib/site-defaults.ts';
+	import { QUICKSTART, starterReady } from '#lib/starter.ts';
 
 	let { data } = $props();
 	const page = $derived(data.page);
@@ -57,6 +59,13 @@
 		<h1>{page.title}</h1>
 		{#if page.description}<p class="lead">{page.description}</p>{/if}
 
+		{#if starterReady && data.path === QUICKSTART}
+			<div class="oneclick">
+				<p><strong>Rather not use the terminal?</strong> The button copies our starter template and sets everything up for you.</p>
+				<DeployButton />
+			</div>
+		{/if}
+
 		{#if toc.length > 1}
 			<details class="toc-m">
 				<summary>On this page</summary>
@@ -102,6 +111,24 @@
 </div>
 
 <style>
+	.oneclick {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1rem 2rem;
+		margin-bottom: 2rem;
+		padding: 1.5rem 1.75rem;
+		border-radius: 0.75rem;
+		background: var(--surface);
+	}
+	.oneclick p {
+		flex: 1 1 15rem;
+		margin: 0;
+	}
+	.oneclick strong {
+		display: block;
+		font-size: 1.1875rem;
+	}
 	.with-toc {
 		display: block;
 	}

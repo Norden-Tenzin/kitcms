@@ -6,12 +6,12 @@
 
 <svelte:head>
 	<title>Documentation | kitcms docs</title>
-	<meta name="description" content="Guides and reference for kitcms: a CMS for SvelteKit on Cloudflare Workers, D1 and R2." />
+	<meta name="description" content="Guides and reference for kitcms: a CMS for SvelteKit on Cloudflare." />
 </svelte:head>
 
 <article class="doc">
 	<h1>Documentation</h1>
-	<p class="lead">Guides and reference for building with kitcms on Cloudflare Workers, D1 and R2.</p>
+	<p class="lead">Guides and reference for building with kitcms on Cloudflare.</p>
 	{#each data.nav as section (section.slug)}
 		<section class="overview">
 			<h2>{section.title}</h2>

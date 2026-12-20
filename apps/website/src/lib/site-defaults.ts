@@ -11,16 +11,19 @@ export const siteDefaults = {
 	npmUrl: NPM,
 	nav: [
 		{ label: 'Docs', href: '/docs' },
-		{ label: 'Changelog', href: '/blog' },
-		{ label: 'GitHub', href: GITHUB },
+		{ label: 'Quickstart', href: '/docs/getting-started/quickstart' },
+		{ label: "What's new", href: '/whats-new' },
+		{ label: 'Star on GitHub', href: GITHUB },
 	],
 	footerColumns: [
 		{
 			title: 'Docs',
 			links: [
-				{ label: 'Getting started', href: '/docs/getting-started' },
+				{ label: 'Quickstart', href: '/docs/getting-started/quickstart' },
+				{ label: 'What is kitcms', href: '/docs/getting-started' },
 				{ label: 'Configuration', href: '/docs/configuration' },
 				{ label: 'Deploy', href: '/docs/deploy' },
+				{ label: 'Upgrading', href: '/docs/deploy/upgrading' },
 			],
 		},
 		{
@@ -28,7 +31,8 @@ export const siteDefaults = {
 			links: [
 				{ label: 'GitHub', href: GITHUB },
 				{ label: 'npm', href: NPM },
-				{ label: 'Changelog', href: '/blog' },
+				{ label: "What's new", href: '/whats-new' },
+				{ label: 'Blog', href: '/blog' },
 				{ label: 'License', href: `${GITHUB}/blob/main/LICENSE` },
 			],
 		},

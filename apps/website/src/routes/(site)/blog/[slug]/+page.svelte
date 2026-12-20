@@ -11,7 +11,7 @@
 <Seo doc={post} siteName={data.site.siteName} description={post.excerpt ?? data.site.tagline} />
 
 <article class="container wrap">
-	<Link href="/blog" class="back">&larr; Changelog</Link>
+	<Link href="/blog" class="back">&larr; Blog</Link>
 	<h1>{post.title}</h1>
 	<p class="meta muted">
 		<time datetime={post.publishedAt ?? undefined}>{formatDate(post.publishedAt, 'long')}</time>

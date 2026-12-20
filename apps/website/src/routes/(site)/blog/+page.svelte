@@ -7,12 +7,13 @@
 </script>
 
 <svelte:head>
-	<title>Changelog | {data.site.siteName}</title>
-	<meta name="description" content="Release notes and posts from the kitcms project." />
+	<title>Blog | {data.site.siteName}</title>
+	<meta name="description" content="Posts from the kitcms project." />
 </svelte:head>
 
 <div class="container wrap">
-	<h1>Changelog</h1>
+	<h1>Blog</h1>
+	<p class="lead">Looking for release notes? See <Link href="/whats-new">What's new</Link>.</p>
 	<ul class="posts">
 		{#each posts.docs as post (post.id)}
 			<li>
@@ -46,7 +47,11 @@
 		padding-block: clamp(3rem, 2rem + 5vw, 6rem) var(--section);
 	}
 	h1 {
+		margin-bottom: 0.3em;
+	}
+	.lead {
 		margin-bottom: clamp(2rem, 1rem + 3vw, 4rem);
+		color: var(--fg);
 	}
 	.posts {
 		margin: 0;

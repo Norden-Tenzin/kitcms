@@ -6,7 +6,7 @@
 	let { block }: { block: BlockOf<'features'> } = $props();
 </script>
 
-<section class="section features">
+<section class="section">
 	<div class="container layout">
 		<header>
 			{#if block.title}<h2>{block.title}</h2>{/if}
@@ -16,7 +16,7 @@
 			{#each block.items ?? [] as item, i (item?.id ?? i)}
 				<li>
 					<h3>
-						<span class="icon"><Icon name={item?.icon} size={22} /></span>
+						{#if item?.icon}<span class="icon"><Icon name={item.icon} size={22} /></span>{/if}
 						{item?.title ?? ''}
 					</h3>
 					{#if item?.text}<p class="text">{item.text}</p>{/if}
@@ -27,9 +27,6 @@
 </section>
 
 <style>
-	.features {
-		background: var(--surface);
-	}
 	.layout {
 		display: grid;
 		gap: 2.5rem;
@@ -49,6 +46,7 @@
 		align-items: baseline;
 		gap: 0.6rem;
 		margin-bottom: 0.4rem;
+		font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.5rem);
 	}
 	.icon {
 		display: inline-flex;
@@ -58,7 +56,6 @@
 	}
 	.text {
 		margin: 0;
-		color: var(--muted);
 	}
 	@media (min-width: 40rem) {
 		.items {
@@ -67,7 +64,7 @@
 	}
 	@media (min-width: 64rem) {
 		.layout {
-			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 			gap: 4rem;
 			align-items: start;
 		}

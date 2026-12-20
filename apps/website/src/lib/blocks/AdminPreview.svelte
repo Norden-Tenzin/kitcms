@@ -8,9 +8,13 @@
 	import Features from './Features.svelte';
 	import Hero from './Hero.svelte';
 	import HowItWorks from './HowItWorks.svelte';
+	import LatestRelease from './LatestRelease.svelte';
+	import LiveDemo from './LiveDemo.svelte';
+	import Presence from './Presence.svelte';
 	import Requirements from './Requirements.svelte';
 	import ResolveMedia from './ResolveMedia.svelte';
 	import RichTextBlock from './RichTextBlock.svelte';
+	import Start from './Start.svelte';
 	import type { Media } from '../media';
 	import type { BlockOf } from './types';
 
@@ -52,6 +56,14 @@
 	<Cta block={block as unknown as BlockOf<'cta'>} />
 {:else if block.blockType === 'richText'}
 	<RichTextBlock block={block as unknown as BlockOf<'richText'>} />
+{:else if block.blockType === 'latestRelease'}
+	<LatestRelease block={block as unknown as BlockOf<'latestRelease'>} />
+{:else if block.blockType === 'liveDemo'}
+	<LiveDemo block={block as unknown as BlockOf<'liveDemo'>} />
+{:else if block.blockType === 'presence'}
+	<Presence block={block as unknown as BlockOf<'presence'>} />
+{:else if block.blockType === 'start'}
+	<Start block={block as unknown as BlockOf<'start'>} />
 {/if}
 </div>
 
