@@ -14,7 +14,7 @@ export const t_pages = sqliteTable("pages", {
 	meta: text("meta", { mode: 'json' }),
 }, (t) => [
 	index("pages_createdAt_idx").on(t["createdAt"]),
-	index("pages__status_idx").on(t["_status"]),
+	index("pages__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("pages_slug_unique").on(t["slug"]),
 	index("pages_cover_idx").on(t["cover"]),
 ]);
@@ -36,7 +36,7 @@ export const t_posts = sqliteTable("posts", {
 	meta: text("meta", { mode: 'json' }),
 }, (t) => [
 	index("posts_createdAt_idx").on(t["createdAt"]),
-	index("posts__status_idx").on(t["_status"]),
+	index("posts__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("posts_slug_unique").on(t["slug"]),
 	index("posts_author_idx").on(t["author"]),
 	index("posts_cover_idx").on(t["cover"]),
@@ -102,7 +102,7 @@ export const t_services = sqliteTable("services", {
 }, (t) => [
 	index("services_createdAt_idx").on(t["createdAt"]),
 	index("services__order_idx").on(t["_order"]),
-	index("services__status_idx").on(t["_status"]),
+	index("services__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("services_slug_unique").on(t["slug"]),
 	index("services_cover_idx").on(t["cover"]),
 ]);
@@ -130,7 +130,7 @@ export const t_projects = sqliteTable("projects", {
 }, (t) => [
 	index("projects_createdAt_idx").on(t["createdAt"]),
 	index("projects__order_idx").on(t["_order"]),
-	index("projects__status_idx").on(t["_status"]),
+	index("projects__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("projects_slug_unique").on(t["slug"]),
 	index("projects_cover_idx").on(t["cover"]),
 	index("projects_testimonial_idx").on(t["testimonial"]),
@@ -214,7 +214,7 @@ export const t_kitchen_sink = sqliteTable("kitchen-sink", {
 	tags: text("tags", { mode: 'json' }),
 }, (t) => [
 	index("kitchen-sink_createdAt_idx").on(t["createdAt"]),
-	index("kitchen-sink__status_idx").on(t["_status"]),
+	index("kitchen-sink__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("kitchen-sink_slug_unique").on(t["slug"]),
 	index("kitchen-sink_image_idx").on(t["image"]),
 	index("kitchen-sink_post_idx").on(t["post"]),
@@ -292,7 +292,7 @@ export const t__global_site = sqliteTable("_global_site", {
 	theme: text("theme", { mode: 'json' }),
 }, (t) => [
 	index("_global_site_createdAt_idx").on(t["createdAt"]),
-	index("_global_site__status_idx").on(t["_status"]),
+	index("_global_site__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	index("_global_site_logo_idx").on(t["logo"]),
 ]);
 

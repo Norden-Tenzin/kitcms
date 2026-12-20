@@ -339,7 +339,7 @@ describe('Phase 2: globals, orderable, versions', () => {
 
 	it('adds _status (default published) and its index with drafts only', () => {
 		expect(col(t.posts!, '_status')).toMatchObject({ kind: 'text', notNull: true, default: 'published' });
-		expect(t.posts!.indexes.map((i) => i.name)).toContain('posts__status_idx');
+		expect(t.posts!.indexes).toContainEqual({ name: 'posts__status_created_idx', columns: ['_status', 'createdAt', 'id'], unique: false });
 		expect(cols(t.notes!)).not.toContain('_status');
 	});
 

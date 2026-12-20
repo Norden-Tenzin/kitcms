@@ -62,7 +62,8 @@ export function toTableSpecs(config: SanitizedConfig): TableSpec[] {
 		if (drafts) {
 			// Default 'published': turning drafts on for an existing collection keeps its docs public.
 			columns.push(text(STATUS_FIELD, { notNull: true, default: 'published' }));
-			indexes.push(idx(`${slug}_${STATUS_FIELD}_idx`, [STATUS_FIELD]));
+			// Published documents, newest first (the default list): without the sort columns D1 reads every row.
+			indexes.push(idx(`${slug}_${STATUS_FIELD}_created_idx`, [STATUS_FIELD, 'createdAt', 'id']));
 		}
 		for (const field of collection.fields) columns.push(fieldColumn(slug, field, indexes));
 		// Extra indexes (Decision 30): `${slug}_by_${fields}_unique|_idx`.

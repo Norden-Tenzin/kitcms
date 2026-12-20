@@ -30,7 +30,7 @@ export const t_pages = sqliteTable("pages", {
 }, (t) => [
 	index("pages_createdAt_idx").on(t["createdAt"]),
 	index("pages__order_idx").on(t["_order"]),
-	index("pages__status_idx").on(t["_status"]),
+	index("pages__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("pages_slug_unique").on(t["slug"]),
 ]);
 
@@ -50,7 +50,7 @@ export const t_posts = sqliteTable("posts", {
 	meta: text("meta", { mode: 'json' }),
 }, (t) => [
 	index("posts_createdAt_idx").on(t["createdAt"]),
-	index("posts__status_idx").on(t["_status"]),
+	index("posts__status_created_idx").on(t["_status"], t["createdAt"], t["id"]),
 	uniqueIndex("posts_slug_unique").on(t["slug"]),
 	index("posts_cover_idx").on(t["cover"]),
 ]);
