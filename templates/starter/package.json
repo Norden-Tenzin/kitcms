@@ -1,0 +1,60 @@
+{
+	"name": "kitcms-starter",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"prepare": "svelte-kit sync",
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "pnpm build && wrangler dev",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"deploy": "pnpm build && kitcms migrate --remote && wrangler deploy",
+		"db:generate": "kitcms migrate:create",
+		"db:migrate": "kitcms migrate",
+		"types": "kitcms generate:types"
+	},
+	"dependencies": {
+		"@kitcms/core": "^0.2.0",
+		"@kitcms/ui": "^0.2.0"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261116.1",
+		"@sveltejs/adapter-cloudflare": "^8.0.2",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/node": "^26.6.6",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8",
+		"wrangler": "^4.162.0"
+	},
+	"imports": {
+		"#lib": "./src/lib/index.ts",
+		"#lib/*": "./src/lib/*"
+	},
+	"packageManager": "pnpm@12.9.1",
+	"engines": {
+		"node": ">=22.18.0"
+	},
+	"cloudflare": {
+		"bindings": {
+			"BETTER_AUTH_SECRET": {
+				"description": "Signs sign-in sessions. Use a random value of 32 characters or more, for example from `openssl rand -hex 32`."
+			},
+			"KITCMS_SETUP_TOKEN": {
+				"description": "Proves that this site is yours. Choose a random value of 16 characters or more and **keep a copy**: `/admin` asks for it once, when you create your account."
+			},
+			"DB": {
+				"description": "Your content and users."
+			},
+			"BUCKET": {
+				"description": "Uploaded images and files."
+			},
+			"KITCMS_LIVE": {
+				"description": "Shows who is online in the admin, and lets people edit together."
+			}
+		}
+	}
+}
