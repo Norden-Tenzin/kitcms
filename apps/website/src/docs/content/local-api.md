@@ -96,7 +96,7 @@ A target that is missing or that the caller may not read stays an ID, so its typ
 
 ## Drafts
 
-For collections and globals with [drafts](../configuration/drafts-and-versions.md), reads return published documents only. Pass `draft: true` to see the latest draft. It needs a signed-in user or `overrideAccess`.
+For collections and globals with [drafts](../configuration/drafts-and-versions.md), reads return published documents only. Pass `draft: true` to see the latest draft. It needs someone who may use the admin, or `overrideAccess`.
 
 ```ts
 const preview = await locals.cms.findByID('pages', id, { draft: true });
@@ -107,19 +107,32 @@ const preview = await locals.cms.findByID('pages', id, { draft: true });
 | Method | What it does |
 |---|---|
 | `create(collection, data, options?)` | Creates a document. Returns it. |
-| `update(collection, id, data, options?)` | Partial update. Returns the document. |
+| `update(collection, id, data, options?)` | Partial update (see below). Returns the document. |
 | `delete(collection, id, options?)` | Deletes and returns the document. |
 | `updateGlobal(global, data, options?)` | Partial update of a global. Creates it on the first save. |
 | `move(collection, id, { before } or { after })` | Reorders a document in an orderable collection. |
 | `unpublish(collection, id)` | Takes a published document offline. |
 | `findVersions`, `findVersionByID`, `restoreVersion` | Version history. Globals have `findGlobalVersions` and `restoreGlobalVersion`. |
 
-Write options: `depth` (depth of the returned document), `draft` (save as a draft), `autosave` (with `draft`), `overrideAccess`, `req` and `context`.
+Write options: `depth` (depth of the returned document), `draft` (save as a draft), `publish` (publish the latest draft with your data), `ifUnchangedSince` (see below), `autosave` (with `draft`), `overrideAccess`, `req` and `context`.
 
 ```ts
 const post = await locals.cms.create('posts', { title: 'Hello' });
 await locals.cms.update('posts', post.id, { title: 'Hello, world' });
 await locals.cms.delete('posts', post.id);
+```
+
+An update changes only what you send, at every level:
+
+- A field you leave out keeps its value, also inside groups and inside array and block rows with the same `id`.
+- To clear a field, send `null`.
+- A list is the whole list: rows you leave out are deleted, and rows without an `id` are new.
+- `json` and `richText` values are replaced whole.
+
+Updates of different fields at the same moment are all kept. Hooks up to `beforeChange` can run again when that happens, so send emails and similar from `afterChange`. To make sure nobody changed the document since you read it, pass its `updatedAt`. If it changed, nothing is written and you get a `CONFLICT` error (409):
+
+```ts
+await locals.cms.update('posts', post.id, data, { ifUnchangedSince: post.updatedAt });
 ```
 
 Writes run through your access rules as the caller. On a public route `locals.cms` is anonymous, so the default rules deny writes there. Make content changes in the admin, or in trusted server code with `overrideAccess: true`. Never pass `overrideAccess` based on request input.

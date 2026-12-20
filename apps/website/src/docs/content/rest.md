@@ -39,9 +39,9 @@ Reads take these query parameters:
 | `limit`, `page` | Pagination. Plain integers, or the response is `400`. |
 | `depth` | `0` to `2`. |
 | `pagination=false` | Skip the total count. |
-| `draft=true` | Include drafts. Signed-in users only. |
+| `draft=true` | Include drafts. Only for people who may use the admin. |
 
-Writes take `depth` and `draft=true` (save as a draft). Bodies must be `application/json` (otherwise `415`), at most 1 MiB (`413`) and a JSON object (`400`).
+Writes take `depth`, `draft=true` (save as a draft), `publish=true` (publish the latest draft with your data) and `ifUnchangedSince=<updatedAt>` (`409` if the document changed since). Bodies must be `application/json` (otherwise `415`), at most 1 MiB (`413`) and a JSON object (`400`).
 
 ```sh
 curl 'https://example.com/api/collections/posts?where={"status":{"equals":"published"}}&sort=-publishedAt&limit=5'

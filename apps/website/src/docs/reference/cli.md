@@ -16,6 +16,7 @@ Commands:
   generate:types [--out <path>]  Write kitcms-types.d.ts (document types for @kitcms/client)
   migrate:create <name>    Generate schema, then create a SQL migration in ./migrations
   migrate [--remote]       Apply migrations with wrangler (local D1 by default)
+  migrate:protect          Make older migrations that rebuild a table keep the rows linked to it
   migrate:status [--remote]  List migrations with wrangler
   seed [--remote] [--seed <path>]  Run src/kitcms.seed.ts (idempotent) against local or remote D1/R2
   info                     Show config, collections, bindings and migrations_dir check
@@ -60,6 +61,12 @@ pnpm exec kitcms migrate --remote   # production D1
 ```
 
 It finds wrangler in your app's `node_modules`, or falls back to `npx wrangler`. Wrangler's output is passed through, and a non-zero exit is an error.
+
+It refuses to run when a pending migration would delete linked data (see below), and tells you what to do.
+
+### `migrate:protect`
+
+SQLite can't change a column's type or default in place, so those migrations rebuild the whole table. On D1, dropping the old table also deletes the rows linked to it (passwords, sessions, versions) and clears relationships that point to it. `migrate:create` adds steps that keep that data. Run `migrate:protect` once to add the same steps to migrations you created with an older kitcms version. It never changes your database.
 
 ### `migrate:status`
 

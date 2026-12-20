@@ -34,6 +34,8 @@ It never caches:
 
 Drafts and private content therefore never reach the cache.
 
+Pages, REST and RPC each have their own entries, so a rule that checks `req.source` is safe. Do not let a rule for anonymous visitors depend on anything else in the request, such as a cookie or a header: the cached answer is shared by all of them.
+
 ## When changes show up
 
 Entries are stored per data centre. Every write, from any caller, replaces a generation token.

@@ -34,9 +34,10 @@ Globals take the same option.
 The collection's table holds the **published** state. Drafts and history live in snapshots next to it. Collections and globals with drafts have a `_status` field, `'draft'` or `'published'`.
 
 - **Reads without `draft: true`** return published documents only. That includes documents loaded through relationships.
-- **`draft: true` on a read** returns the latest draft when it is newer than the published document, and includes documents that were never published. It needs a signed-in user or `overrideAccess`. An anonymous caller never sees drafts.
+- **`draft: true` on a read** returns the latest draft when it is newer than the published document, and includes documents that were never published. It needs someone who may use the admin (the auth collection's `access.admin`) or `overrideAccess`. Anonymous callers and other signed-in users never see drafts, whatever the `read` rule says.
 - **`update(..., { draft: true })`** saves a draft version. The published content is untouched. Required fields and `minRows` are not enforced for drafts.
-- **`update(...)` without `draft`** publishes the latest draft merged with your data.
+- **`update(..., { publish: true })`** publishes the latest draft merged with your data.
+- **`update(...)` with neither** changes only the fields you send and never publishes a draft. A published document changes live. If it also has a pending draft, the draft gets the same change and stays pending. A document that is not published stays unpublished.
 - **`unpublish(collection, id)`** takes a published document offline. It keeps its data and becomes a draft.
 
 ```ts
@@ -44,7 +45,7 @@ The collection's table holds the **published** state. Drafts and history live in
 await locals.cms.update('pages', id, { title: 'New title' }, { draft: true });
 
 // Publish
-await locals.cms.update('pages', id, { title: 'Final title' });
+await locals.cms.update('pages', id, { title: 'Final title' }, { publish: true });
 
 // Preview: read the latest draft as an editor
 const page = await locals.cms.findByID('pages', id, { draft: true });
@@ -73,4 +74,6 @@ await locals.cms.restoreVersion('pages', docs[0]!.id, { draft: true }); // as a 
 
 ## Over RPC and REST
 
-RPC callers can read drafts only with `{ as: 'system' }`. Over REST, `draft=true` on a read needs a signed-in user. See [Using content](../content/index.md).
+Writes take `publish` the same way: `{ as: 'system', publish: true }` over RPC, `publish=true` over REST.
+
+RPC callers can read drafts only with `{ as: 'system' }`. Over REST, `draft=true` on a read needs a signed-in user who may use the admin. See [Using content](../content/index.md).
