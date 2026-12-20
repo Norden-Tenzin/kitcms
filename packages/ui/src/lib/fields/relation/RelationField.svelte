@@ -114,6 +114,7 @@
 			<span class="kc-rel__title">{doc?.title ?? docId}</span>
 		{/if}
 	</span>
+	<span class="kc-rel__actions">
 	<a class="kc-btn kc-btn--ghost" href={docHref(field.relationTo, docId)} target="_blank" rel="noreferrer"
 		aria-label="Open {doc?.title ?? docId} in a new tab">Open</a
 	>
@@ -130,6 +131,7 @@
 			disabled={atMin} onclick={() => remove(i)}>{many ? 'Remove' : 'Clear'}</button
 		>
 	{/if}
+	</span>
 {/snippet}
 
 <FieldShell {field} {path} as={many ? 'fieldset' : 'div'}>
@@ -201,10 +203,13 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.375rem;
 	}
+	/* In a narrow place (the side column, a phone) the actions go below the title. */
 	.kc-rel__item {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.25rem;
 		padding: 0.375rem 0.5rem;
@@ -215,8 +220,16 @@
 	.kc-rel__item--drop {
 		border-color: var(--kc-accent);
 	}
+	.kc-rel__actions {
+		display: flex;
+		flex-wrap: wrap;
+		margin-left: auto;
+	}
+	.kc-rel__actions .kc-btn {
+		padding-inline: 0.625rem;
+	}
 	.kc-rel__item-main {
-		flex: 1;
+		flex: 1 1 8rem;
 		min-width: 0;
 		display: flex;
 		align-items: center;
@@ -252,5 +265,6 @@
 	}
 	.kc-rel__search > :global(:first-child) {
 		flex: 1;
+		min-width: 0;
 	}
 </style>
