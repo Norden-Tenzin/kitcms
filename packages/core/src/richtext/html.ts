@@ -61,8 +61,12 @@ export function safeHref(raw: unknown): string | null {
 const TAGS: Record<string, string> = { bold: 'strong', italic: 'em', strike: 's', code: 'code', underline: 'u' };
 const MARK_ORDER = ['link', 'bold', 'italic', 'strike', 'underline', 'code'];
 
+/** Node and mark types come from content: `constructor` must not find `Object.prototype`. */
+const own = <T>(map: Record<string, T> | undefined, key: string): T | undefined =>
+	map && Object.hasOwn(map, key) ? map[key] : undefined;
+
 function renderMark(mark: Mark, inner: string, options: ToHTMLOptions): string {
-	const custom = options.marks?.[mark.type];
+	const custom = own(options.marks, mark.type);
 	if (custom) return custom(mark, inner);
 	if (mark.type === 'link') {
 		const href = safeHref(mark.attrs?.href);
@@ -76,7 +80,7 @@ function renderMark(mark: Mark, inner: string, options: ToHTMLOptions): string {
 		if (rel) out += ` rel="${escapeHTML(rel)}"`;
 		return `<a${out}>${inner}</a>`;
 	}
-	const tag = TAGS[mark.type];
+	const tag = own(TAGS, mark.type);
 	return tag ? `<${tag}>${inner}</${tag}>` : inner;
 }
 
@@ -104,7 +108,7 @@ function renderNode(node: RichTextNode, options: ToHTMLOptions): string {
 	const children = Array.isArray(node.content)
 		? node.content.map((c) => renderNode(c, options)).join('')
 		: '';
-	const custom = options.nodes?.[node.type];
+	const custom = own(options.nodes, node.type);
 	if (custom) return custom(node, children);
 	switch (node.type) {
 		case 'doc':

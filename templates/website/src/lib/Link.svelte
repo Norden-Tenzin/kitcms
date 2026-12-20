@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { safeHref } from '@kitcms/core/richtext';
 	import type { HTMLAnchorAttributes } from 'svelte/elements';
 
 	// For hrefs that come from the CMS (editors type them), which can't be typed routes.
-	let { href, class: className, children, ...rest }: HTMLAnchorAttributes = $props();
+	// `safeHref` drops `javascript:` and similar, so a link can never run a script.
+	let { href: raw, class: className, children, ...rest }: HTMLAnchorAttributes = $props();
+	const href = $derived(safeHref(raw) ?? undefined);
 	const external = $derived(/^https?:\/\//i.test(href ?? ''));
 </script>
 

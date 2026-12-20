@@ -80,6 +80,14 @@ describe('escaping', () => {
 	});
 });
 
+describe('hostile type names', () => {
+	it.each(['constructor', 'hasOwnProperty', 'valueOf', 'toString', '__proto__'])('%s is just an unknown type', (type) => {
+		const doc = { type: 'doc', content: [{ type, content: [{ type: 'text', text: '<b>', marks: [{ type }] }] }] };
+		expect(toHTML(doc as never)).toBe('&lt;b&gt;');
+		expect(toHTML(doc as never, { nodes: {}, marks: {} })).toBe('&lt;b&gt;');
+	});
+});
+
 describe('links', () => {
 	const a = (href: unknown) => html(p(t('x', link(href))));
 	it('allows safe URLs', () => {
