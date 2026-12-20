@@ -99,6 +99,7 @@
 				{readOnly}
 				count={rows.length}
 				canDuplicate={!full && block !== undefined}
+				people={ctx.live?.within(`${path}.${i}`)}
 				dragging={drag.from === i}
 				dropTarget={drag.over === i && drag.from !== i}
 				ontoggle={() => (collapsed[rowKey(row, i)] = !collapsed[rowKey(row, i)])}

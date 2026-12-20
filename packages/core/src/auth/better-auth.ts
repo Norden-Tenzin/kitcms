@@ -11,6 +11,7 @@ import { betterAuth } from 'better-auth/minimal';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzle } from 'drizzle-orm/d1';
 import type { KitcmsInternals } from '../sveltekit/index';
+import { kickLive } from '../live/server';
 import { getTables } from '../schema/drizzle';
 import { AUTH_TABLES } from '../schema/spec';
 import { ulid } from '../ulid';
@@ -74,6 +75,10 @@ function createAuth(k: KitcmsInternals, secure: boolean) {
 		},
 		session: {
 			cookieCache: cookieCache ? { enabled: true, maxAge: cookieCache.maxAge } : { enabled: false },
+		},
+		// Every way a session ends (sign-out, revoke, password change or reset) also ends live editing.
+		databaseHooks: {
+			session: { delete: { after: (session) => kickLive(k.env, session.userId) } },
 		},
 		rateLimit: {
 			enabled: true,

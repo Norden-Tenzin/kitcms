@@ -78,6 +78,7 @@ export const t_users = sqliteTable("users", {
 	role: text("role"),
 	emailVerified: integer("emailVerified", { mode: 'boolean' }).notNull().default(false),
 	image: text("image"),
+	editorColor: text("editorColor"),
 }, (t) => [
 	index("users_createdAt_idx").on(t["createdAt"]),
 	uniqueIndex("users_email_unique").on(t["email"]),

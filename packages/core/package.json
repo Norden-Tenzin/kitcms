@@ -42,6 +42,10 @@
 			"types": "./src/richtext/index.ts",
 			"default": "./src/richtext/index.ts"
 		},
+		"./live": {
+			"types": "./src/live/room.ts",
+			"default": "./src/live/room.ts"
+		},
 		"./vite": {
 			"types": "./src/vite/index.ts",
 			"default": "./src/vite/index.ts"
@@ -121,6 +125,10 @@
 			"./richtext": {
 				"types": "./src/richtext/index.ts",
 				"default": "./src/richtext/index.ts"
+			},
+			"./live": {
+				"types": "./src/live/room.ts",
+				"default": "./src/live/room.ts"
 			},
 			"./vite": {
 				"types": "./dist/vite/index.d.ts",

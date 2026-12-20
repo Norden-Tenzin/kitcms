@@ -2,7 +2,7 @@
 	// Create and edit view. Form state is ONE $state object seeded from props once, at creation
 	// (so it also runs during SSR, unlike $effect). The parent re-creates this component per
 	// document with {#key}. Field components bind into `values`.
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { deserialize, enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import FileUpload from '../upload/FileUpload.svelte';
@@ -14,6 +14,9 @@
 		type FieldError,
 	} from '@kitcms/core/client';
 	import { setFormContext } from '../form/context';
+	import Avatars from '../live/Avatars.svelte';
+	import { LiveDoc } from '../live/doc.svelte';
+	import { getLive, livePath, peopleAt } from '../live/live.svelte';
 	import RenderFields from '../fields/RenderFields.svelte';
 	import {
 		adminHref,
@@ -84,9 +87,16 @@
 
 	// ----- drafts (§13.4) -------------------------------------------------------------------------
 	const drafts = untrack(() => hasDrafts(collection));
+	/** Changed by a live save, here or by someone else, before the page reloads. */
+	let newStatus = $state<'published' | 'changed' | undefined>();
 	const status = $derived(
-		data.route.view === 'create' ? undefined : (data as AdminDataOf<'edit'>).status,
+		newStatus ?? (data.route.view === 'create' ? undefined : (data as AdminDataOf<'edit'>).status),
 	);
+	function statusAfter(publish: boolean) {
+		if (!drafts) return;
+		if (publish) newStatus = 'published';
+		else if (status === 'published') newStatus = 'changed';
+	}
 	const versionCount = $derived(
 		data.route.view === 'create' ? undefined : (data as AdminDataOf<'edit'>).versionCount,
 	);
@@ -100,8 +110,7 @@
 	// Autosave: only on documents that exist (create has no id yet), never read-only.
 	const interval = untrack(() => autosaveInterval(collection));
 	const canAutosave = untrack(() => drafts && interval > 0 && mode !== 'create' && !readOnly);
-	let autosaveMsg = $state('');
-	setFormContext({ collection, mode, readOnly, errors, hidden, customFields: untrack(() => admin?.fields) });
+	let savedMsg = $state('');
 
 	const title = $derived.by(() => {
 		// A global is one document: its label names it (its `id` is only the slug).
@@ -113,6 +122,7 @@
 
 	let formEl: HTMLFormElement | undefined = $state();
 	let submitting = $state(false);
+	let retries = 0;
 
 	function validate(draft = false): boolean {
 		const list = validateDocument(collection.fields, values, {
@@ -162,40 +172,75 @@
 		formEl?.requestSubmit(refusedAsDraft ? draftButton : undefined);
 	}
 
+	// ----- live editing ------------------------------------------------------------------------------
+	const live = getLive();
+	const liveDoc =
+		mode === 'create' || readOnly
+			? undefined
+			: new LiveDoc({
+					live,
+					path: untrack(() => livePath(data.route)),
+					fields: collection.fields,
+					values: () => values,
+					since: () => since,
+					setSince: (updatedAt) => (since = updatedAt),
+					onDirty: () => queueAutosave(),
+					onSaved: (name, publish) => {
+						statusAfter(publish);
+						savedMsg = publish ? `${name} published this` : drafts ? 'Draft saved just now' : `${name} saved this`;
+					},
+				});
+	setFormContext({ collection, mode, readOnly, errors, hidden, customFields: untrack(() => admin?.fields), live: liveDoc });
+	$effect(() => liveDoc?.start(formEl));
+	$effect(() => {
+		// Reads every value (deeply), so any edit re-runs this.
+		const snapshot = $state.snapshot(values);
+		untrack(() => liveDoc?.changed(snapshot));
+	});
+	/** The connection broke after it had worked: others may be editing, so typing waits until it is back. */
+	const paused = $derived(liveDoc !== undefined && (live?.status === 'lost' || live?.status === 'out'));
+	const here = $derived(
+		mode === 'create' || !doc
+			? []
+			: peopleAt(live, (at) => at.section === collection.slug && at.id === doc.id),
+	);
+	let copied = $state(false);
+
 	// ----- autosave ---------------------------------------------------------------------------------
-	let lastSnap = untrack(() => JSON.stringify($state.snapshot(values)));
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let autosaving: Promise<void> | null = null;
 
-	$effect(() => {
+	/** Waits for a pause in the typing. */
+	function queueAutosave() {
 		if (!canAutosave) return;
-		// Reads every value (deeply), so any edit re-runs this and restarts the debounce.
-		const snap = JSON.stringify($state.snapshot(values));
-		if (snap === lastSnap) return;
 		clearTimeout(timer);
 		timer = setTimeout(() => void autosave(), interval);
-	});
+	}
 	$effect(() => () => clearTimeout(timer));
 
 	async function autosave() {
 		// A conflict waits for the person to decide.
-		if (!formEl || conflict) return;
-		// Never autosave over a manual submit; try again after the next interval.
-		if (submitting || autosaving) {
-			timer = setTimeout(() => void autosave(), interval);
-			return;
-		}
-		autosaving = sendAutosave(formEl);
+		if (!formEl || conflict || !liveDoc) return;
+		// Never autosave over a manual submit, or offline; try again after the next interval.
+		if (submitting || autosaving || paused) return queueAutosave();
+		autosaving = sendAutosave(formEl, liveDoc);
 		await autosaving;
 		autosaving = null;
 	}
 
-	async function sendAutosave(el: HTMLFormElement) {
-		autosaveMsg = 'Saving…';
-		const snap = JSON.stringify($state.snapshot(values));
+	async function sendAutosave(el: HTMLFormElement, shared: LiveDoc, tries = 0): Promise<void> {
+		savedMsg = 'Saving…';
+		const save = shared.saving();
+		const sentSince = since;
+		const failed = (message: string) => {
+			shared.dirty = true;
+			savedMsg = message;
+		};
 		try {
+			// The room applies others' changes to the form: wait until the inputs show them.
+			await tick();
 			const body = new FormData(el);
-			body.set(FORM.updatedAt, since);
+			body.set(FORM.updatedAt, sentSince);
 			body.set(FORM.draft, '1');
 			body.set(FORM.autosave, '1');
 			const res = await fetch('?/save', {
@@ -205,18 +250,20 @@
 			});
 			const result = deserialize(await res.text());
 			if (result.type === 'success') {
-				lastSnap = snap;
-				saved(result.data as AdminActionData | undefined);
-				autosaveMsg = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+				const done = result.data as AdminActionData | undefined;
+				saved(done);
+				shared.saved(done?.updatedAt, save, false);
+				statusAfter(false);
+				savedMsg = 'Draft saved just now';
 			} else if (result.type === 'failure' && (result.data as AdminActionData | undefined)?.conflict) {
+				failed('Not saved');
+				// Two people's autosaves at once: the other one came first, and this form already has it.
+				if (tries < 4 && (await shared.caughtUp(sentSince))) return sendAutosave(el, shared, tries + 1);
 				conflict = true;
 				refusedAsDraft = true;
-				autosaveMsg = 'Not saved';
-			} else {
-				autosaveMsg = "Couldn't autosave";
-			}
+			} else failed("Couldn't autosave");
 		} catch {
-			autosaveMsg = "Couldn't autosave";
+			failed("Couldn't autosave");
 		}
 	}
 
@@ -293,6 +340,7 @@
 </nav>
 <div class="title-row">
 	<h1>{title}</h1>
+	<Avatars people={here} size={26} />
 	{#if hasPreview}
 		<button
 			type="button"
@@ -305,6 +353,32 @@
 </div>
 
 <div class="messages" aria-live="polite">
+	{#if paused}
+		<p class="kc-alert" role="status" data-testid="offline">
+			{#if live?.status === 'out'}
+				You were signed out, so editing is paused. Sign in again in another tab, then reload this page.
+			{:else}
+				You are offline. Editing is paused until you are back. Nothing you typed is lost.
+			{/if}
+		</p>
+	{/if}
+	{#if liveDoc?.notice}
+		{@const notice = liveDoc.notice}
+		<div class="kc-card notice" role="status" data-testid="taken-over">
+			<span>{notice.name} took over {notice.label}. Your text was kept.</span>
+			{#if notice.text}
+				<button
+					type="button"
+					class="kc-btn"
+					onclick={async () => {
+						await navigator.clipboard.writeText(notice.text);
+						copied = true;
+					}}>{copied ? 'Copied' : 'Copy my text'}</button
+				>
+			{/if}
+			<button type="button" class="kc-btn kc-btn--ghost" onclick={() => { liveDoc.notice = null; copied = false; }}>Dismiss</button>
+		</div>
+	{/if}
 	{#if conflict}
 		<div class="kc-alert" role="alert" data-testid="conflict">
 			<p>Someone else changed this since you opened it. Your changes are not saved yet.</p>
@@ -343,6 +417,7 @@
 		method="POST"
 		action="?/save"
 		novalidate
+		inert={paused}
 		bind:this={formEl}
 		use:enhance={async ({ cancel, submitter, formData }) => {
 			const asDraft = drafts && submitter?.getAttribute('name') === FORM.draft;
@@ -355,11 +430,26 @@
 			submitting = true;
 			// An autosave on its way changes `updatedAt`: let it finish, so it isn't mistaken for someone else's.
 			await autosaving;
+			const save = liveDoc?.saving();
+			const sentSince = since;
 			if (mode !== 'create') formData.set(FORM.updatedAt, since);
 			// reset: false. The default form.reset() would wipe the bound fields after a save.
 			return async ({ update, result }) => {
-				if (result.type === 'success') saved(result.data as AdminActionData | undefined);
-				else if (result.type === 'failure' && (result.data as AdminActionData | undefined)?.conflict) {
+				if (result.type === 'success') {
+					const done = result.data as AdminActionData | undefined;
+					saved(done);
+					retries = 0;
+					if (save) liveDoc?.saved(done?.updatedAt, save, !asDraft);
+				} else if (result.type === 'failure' && (result.data as AdminActionData | undefined)?.conflict) {
+					if (liveDoc) liveDoc.dirty = true;
+					// Someone's save came just before this one, and this form already has their changes.
+					if (retries < 4 && (await liveDoc?.caughtUp(sentSince))) {
+						retries++;
+						submitting = false;
+						await tick();
+						return formEl?.requestSubmit(submitter as HTMLElement | null);
+					}
+					retries = 0;
 					conflict = true;
 					refusedAsDraft = asDraft;
 				}
@@ -379,7 +469,10 @@
 					onuploaded={(uploaded) => {
 						if (mode === 'create') void goto(docHref(collection.slug, String(uploaded.id)));
 						else {
-							if (typeof uploaded.updatedAt === 'string') since = uploaded.updatedAt;
+							if (typeof uploaded.updatedAt === 'string') {
+								since = uploaded.updatedAt;
+								if (liveDoc) liveDoc.saved(since, { ...liveDoc.saving(), rev: 0 }, false);
+							}
 							void invalidateAll();
 						}
 					}}
@@ -452,9 +545,9 @@
 							>Save draft</button
 						>
 					{/if}
-					{#if canAutosave}
+					{#if canAutosave || savedMsg}
 						<p class="kc-muted autosave" role="status" aria-live="polite" data-testid="autosave">
-							{autosaveMsg}
+							{savedMsg}
 						</p>
 					{/if}
 				{:else}
@@ -553,6 +646,13 @@
 		display: grid;
 		gap: 0.5rem;
 		margin-top: 0.75rem;
+	}
+	.notice {
+		padding: 0.5rem 0.75rem;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
 	}
 	.messages ul {
 		margin: 0.25rem 0 0;

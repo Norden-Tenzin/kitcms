@@ -19,6 +19,9 @@
 			"migrations_dir": "migrations",
 		},
 	],
+	// Live editing: who is online, and one person per field.
+	"durable_objects": { "bindings": [{ "name": "KITCMS_LIVE", "class_name": "KitcmsLive" }] },
+	"migrations": [{ "tag": "kitcms-live-v1", "new_sqlite_classes": ["KitcmsLive"] }],
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",

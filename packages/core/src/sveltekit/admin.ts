@@ -31,6 +31,7 @@ import type { KitcmsReq, KitcmsUser } from '../config/hooks';
 import type { ClientCollection, ClientConfig, SanitizedCollection, SanitizedConfig } from '../config/sanitized';
 import { toClientConfig } from '../config/sanitize';
 import { adminTitle } from './title';
+import { liveRoom } from '../live/server';
 import { passwordLink } from './password-link';
 import { isReadOnly } from '../runtime';
 import type { WhereInput } from '../config/where';
@@ -289,6 +290,7 @@ const loadView = async (event: RequestEvent): Promise<AdminData> => {
 		nav: await nav(k),
 		globals: await globalsNav(k),
 		groupOrder: k.config.admin.groupOrder,
+		live: liveRoom(k.env) !== undefined,
 		panels: panels.map(({ plugin, panel }) => ({
 			plugin,
 			id: panel.id,

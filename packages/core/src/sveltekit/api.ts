@@ -7,6 +7,7 @@
 // field access apply):
 //   GET  /api/admin/search/:collection?q=&limit=[&page=]   → { docs: PickerDoc[], hasNextPage? }
 //   GET  /api/admin/lookup/:collection?ids=a,b,c   → { docs: PickerDoc[] }   (≤ 90 ids)
+//   POST /api/admin/live, /api/admin/live/color   live editing, see ./live (lazily imported)
 // Uploads and files (R2, §4.8; implemented by the upload task in ../upload):
 //   POST /api/upload/:collection                  (multipart: file + other fields)
 //   GET  /api/media/<key>                         (when `media.publicUrl` is unset)
@@ -178,13 +179,17 @@ export async function POST(event: RequestEvent): Promise<Response> {
 			const { handleSystem } = await import('./system');
 			return handleSystem(event, getKitcms(event.locals), [b, ...rest_].filter((s): s is string => Boolean(s)));
 		}
-		if (a === 'upload' && b && rest_.length === 0) {
+		if ((a === 'upload' && b && rest_.length === 0) || (a === 'admin' && b === 'live')) {
 			const origin = event.request.headers.get('origin');
 			if (!origin || origin !== event.url.origin) return errorResponse(403, 'Cross-origin request blocked.');
 			const k = await requireAdminApi(event);
 			if (k instanceof Response) return k;
+			if (a === 'admin') {
+				const { handleLive } = await import('./live');
+				return handleLive(event, k, rest_);
+			}
 			const { handleUpload } = await import('../upload/handler');
-			return handleUpload(event, k, b);
+			return handleUpload(event, k, b!);
 		}
 		return errorResponse(404, 'Not found.');
 	});

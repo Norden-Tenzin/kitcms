@@ -179,6 +179,7 @@ export const BLOCKS = [
 	Offers,
 ] as const;
 
+const adminOnly = ({ req }: { req: { user: { role: string } | null } }) => req.user?.role === 'admin';
 const publicRead = { read: () => true };
 
 /** The SEO plugin adds its `meta` group to these collections and lists them in the sitemap. */
@@ -455,6 +456,11 @@ export default defineConfig({
 								internalNote: f.textarea({
 									access: { read: ({ req }) => Boolean(req.user) },
 									admin: { description: 'Field access: only signed-in users can read this.' },
+								}),
+								// In live editing, an editor on the same page never receives what an admin types here.
+								adminNote: f.text({
+									access: { read: adminOnly, create: adminOnly, update: adminOnly },
+									admin: { description: 'Field access: only admins can read or change this.' },
 								}),
 							},
 						},

@@ -4,6 +4,8 @@
 
 import { bindEntitlements } from '../access/entitlements';
 import { ConfigError } from '../errors';
+import { isEmpty } from '../fields/validate';
+import { isLiveColor } from '../live/protocol';
 import type { Config, CollectionDef } from './collection';
 import type {
 	AnyBlock,
@@ -30,6 +32,7 @@ import {
 	STATUS_FIELD,
 	SYSTEM_FIELDS,
 	VERSIONS_SUFFIX,
+	AUTH_COLOR,
 } from './sanitized';
 
 // Raw (unvalidated) config values are loosely typed on purpose: this module is the validator.
@@ -65,7 +68,7 @@ const INDEXABLE = new Set(['text', 'email', 'slug', 'number', 'checkbox', 'selec
 const TEXT_LIKE = new Set(['text', 'textarea', 'email', 'slug']);
 
 const UPLOAD_RESERVED = ['filename', 'mimeType', 'filesize', 'width', 'height', 'key'];
-const AUTH_RESERVED = ['email', 'name', 'emailVerified', 'image'];
+const AUTH_RESERVED = ['email', 'name', 'emailVerified', 'image', AUTH_COLOR];
 
 /** `metaTitle` → `Meta title`, `meta_title` / `meta-title` → `Meta title`. */
 export function toLabel(name: string): string {
@@ -448,6 +451,11 @@ function authBuiltins(): Record<string, Raw> {
 		},
 		emailVerified: { type: 'checkbox', admin: { hidden: true } },
 		image: { type: 'text', admin: { hidden: true } },
+		[AUTH_COLOR]: {
+			type: 'text',
+			admin: { hidden: true },
+			validate: (value: unknown) => isEmpty(value) || isLiveColor(value) || 'Use a colour like #1a7f5a.',
+		},
 	};
 }
 

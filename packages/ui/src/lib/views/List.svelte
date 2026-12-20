@@ -3,6 +3,8 @@
 	import { invalidateAll } from '$app/navigation';
 	import { FORM, type AdminDataOf } from '@kitcms/core/client';
 	import { collectionHref, createHref, docHref } from '../links';
+	import Avatars from '../live/Avatars.svelte';
+	import { getLive, peopleAt } from '../live/live.svelte';
 	import { columnLabel, formatCell, isSortable } from '../format';
 	import FileUpload from '../upload/FileUpload.svelte';
 	import { RowDrag } from '../fields/rowDrag.svelte';
@@ -11,6 +13,8 @@
 	let { data }: { data: AdminDataOf<'list'> } = $props();
 
 	const collection = $derived(data.collection);
+	const live = getLive();
+	const peopleIn = (id: string) => peopleAt(live, (at) => at.section === collection.slug && at.id === id);
 	const query = $derived(data.query);
 	const columns = $derived(collection.admin.defaultColumns);
 	const titleColumn = $derived(
@@ -212,6 +216,7 @@
 					<span class="tile__name">{String(doc.filename ?? doc.id)}</span>
 					<span class="tile__meta kc-muted">{metaLine(doc)}</span>
 				</a>
+				<Avatars people={peopleIn(doc.id)} size={18} />
 			</li>
 		{/each}
 	</ul>
@@ -305,6 +310,7 @@
 							<td>
 								{#if name === titleColumn}
 									<a href={docHref(collection.slug, doc.id)}>{formatCell(collection, name, doc[name])}</a>
+									<Avatars people={peopleIn(doc.id)} size={18} />
 								{:else if name === '_status'}
 									<span class="kc-badge" class:kc-badge--published={doc._status === 'published'} data-testid="status"
 										>{formatCell(collection, name, doc[name])}</span

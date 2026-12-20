@@ -1,7 +1,7 @@
 {
 	"extends": "../../../tsconfig.base.json",
 	"compilerOptions": {
-		"noEmit": true, "declaration": false
+		"noEmit": true, "declaration": false, "allowImportingTsExtensions": true
 	},
 	"include": [
 		"*.check.ts",

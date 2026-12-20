@@ -98,6 +98,8 @@ export interface CmsContext {
 	 * `overrideAccess` included. Hooks get the same Local API, so they can't write either.
 	 */
 	readOnly?: boolean;
+	/** A user was deleted or their role changed. */
+	onUserAccessChange?: (userId: string) => Promise<void>;
 }
 
 type Doc = Record<string, unknown>;
@@ -814,14 +816,17 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		const decision = await access(col, 'update', req, opts, { id, data: input });
 		const accessWhere = decision === true ? undefined : decision;
 
+		let roleBefore: unknown;
 		const changed = await retryStale(async () => {
 			const { original, latest } = await loadBase(col, id, mergeWhere({ id: { equals: id } }, decision));
 			if (!original) throw new NotFoundError();
 			assertFresh(original, latest, opts);
 			const plan = await planUpdate({ col, id, input, opts: { ...opts, req }, original, latest, kind, whole });
 			if ('role' in plan.incoming && plan.incoming.role !== original.role) await assertNotLastAdmin(col, original, opts);
+			roleBefore = original.role;
 			return persist({ col, id, original, latest, accessWhere, internal, kind, ...plan });
 		});
+		if (col.auth && changed.role !== roleBefore) await ctx.onUserAccessChange?.(id);
 		return (await readMany(col, [changed], req, opts, false))[0];
 	}
 
@@ -1094,6 +1099,7 @@ export function createLocalApi(ctx: CmsContext): Cms {
 		await runHooks(col.hooks.beforeDelete, { req, id, doc: doc as never }, 'doc');
 		const [deleted] = await db.batch([db.delete(slug, id, accessWhere), db.deleteRefsFrom(slug, id)]);
 		if (!deleted) throw new NotFoundError();
+		if (col.auth) await ctx.onUserAccessChange?.(id);
 		if (col.upload && ctx.storage && typeof deleted.key === 'string') {
 			const cleanup = ctx.storage.delete(deleted.key).catch((err: unknown) => {
 				console.error(`kitcms: failed to delete R2 object "${String(deleted.key)}"`, err);

@@ -39,8 +39,11 @@ import path from 'node:path';
 import cloudflare from '@sveltejs/adapter-cloudflare';
 import type { Adapter } from '@sveltejs/kit';
 import type { Plugin, PluginOption } from 'vite';
+import { liveDevPlugin } from './live-dev.ts';
+import { withoutLiveNotices } from './quiet-live.ts';
 
 export const RPC_ENTRY_NAME = 'kitcms-rpc';
+const LIVE_ENTRY_NAME = 'kitcms-live';
 const DEFAULT_RPC_ENTRY = 'src/kitcms.rpc.ts';
 
 export interface KitcmsViteOptions {
@@ -58,7 +61,7 @@ export interface KitcmsViteOptions {
 }
 
 export function kitcms(options: KitcmsViteOptions = {}): PluginOption[] {
-	const plugins: PluginOption[] = [rpcEntryPlugin(options)];
+	const plugins: PluginOption[] = [rpcEntryPlugin(options), liveDevPlugin()];
 	// Order matters: `@cloudflare/vite-plugin` must come AFTER `sveltekit()` (before it, its
 	// catch-all middleware swallows every route), and kitcms() is listed after sveltekit().
 	if (options.devRpc && options.rpcEntry !== false) plugins.push(devRpcPlugins(options));
@@ -93,11 +96,13 @@ async function devRpcPlugins(options: KitcmsViteOptions): Promise<Plugin[]> {
 	const plugins = mod.cloudflare({
 		configPath: options.wranglerConfig,
 		viteEnvironment: { name: 'rpc' },
-		config: (user) => ({
-			name: options.devRpcName ?? `${user.name}-rpc`,
-			main: worker,
-			assets: undefined,
-		}),
+		config: (user) => {
+			// This worker exports none of the app's Durable Objects, and workerd refuses to start without
+			// them. Changed in place: the plugin merges what is returned into `user`.
+			if (user.durable_objects) user.durable_objects.bindings = user.durable_objects.bindings.filter((b) => b.script_name);
+			user.migrations = [];
+			return { name: options.devRpcName ?? `${user.name}-rpc`, main: worker, assets: undefined };
+		},
 	});
 	// Dev only: the production build keeps using kitcmsAdapter()'s facade.
 	return (Array.isArray(plugins) ? plugins : [plugins]).map((p) => ({ ...p, apply: 'serve' as const }));
@@ -148,6 +153,7 @@ function rpcEntryPlugin(options: KitcmsViteOptions): Plugin {
 			// configEnvironment runs before configResolved, so resolve the default here too.
 			const file = entry ?? resolveEntry(options);
 			if (file) input[RPC_ENTRY_NAME] = file;
+			input[LIVE_ENTRY_NAME] = '@kitcms/core/live';
 		},
 	};
 }
@@ -160,6 +166,20 @@ function resolveEntry(options: KitcmsViteOptions): string | undefined {
 
 type CloudflareAdapterOptions = NonNullable<Parameters<typeof cloudflare>[0]>;
 
+/** The adapter starts wrangler's dev proxy in a plugin's `configureServer`. */
+function quiet(vite: Adapter['vite']): Adapter['vite'] {
+	if (typeof vite !== 'object' || !Array.isArray(vite.plugins)) return vite;
+	const plugins = vite.plugins.map((plugin) => {
+		if (!plugin || typeof plugin !== 'object' || !('configureServer' in plugin) || typeof plugin.configureServer !== 'function') return plugin;
+		const setup = plugin.configureServer;
+		const configureServer: typeof setup = function (server) {
+			return withoutLiveNotices(() => setup.call(this, server));
+		};
+		return { ...plugin, configureServer };
+	});
+	return { ...vite, plugins };
+}
+
 /**
  * adapter-cloudflare + the RPC facade. When the app has no RPC entry, it behaves exactly like
  * adapter-cloudflare.
@@ -170,11 +190,14 @@ export function kitcmsAdapter(options: CloudflareAdapterOptions = {}): Adapter {
 	return {
 		...inner,
 		name: 'kitcms-adapter-cloudflare',
+		vite: quiet(inner.vite),
 		async adapt(builder) {
 			await inner.adapt(builder);
 
-			const rpc = path.join(builder.getServerDirectory(), `${RPC_ENTRY_NAME}.js`);
-			if (!fs.existsSync(rpc)) return; // no RPC entry: plain adapter-cloudflare
+			const server = builder.getServerDirectory();
+			const rpc = path.join(server, `${RPC_ENTRY_NAME}.js`);
+			const live = path.join(server, `${LIVE_ENTRY_NAME}.js`);
+			if (!fs.existsSync(live)) return; // `kitcms()` is missing from the Vite plugins
 
 			const { unstable_readConfig } = (await import('wrangler')) as {
 				unstable_readConfig: (a: { config?: string }) => { main?: string };
@@ -190,8 +213,11 @@ export function kitcmsAdapter(options: CloudflareAdapterOptions = {}): Adapter {
 			};
 			fs.writeFileSync(
 				main,
-				`export { default } from ${JSON.stringify(rel(moved))};\n` +
-					`export * from ${JSON.stringify(rel(rpc))};\n`,
+				`import kit from ${JSON.stringify(rel(moved))};\n` +
+					`import { withLive } from ${JSON.stringify(rel(live))};\n` +
+					`export { KitcmsLive } from ${JSON.stringify(rel(live))};\n` +
+					(fs.existsSync(rpc) ? `export * from ${JSON.stringify(rel(rpc))};\n` : '') +
+					`export default withLive(kit);\n`,
 			);
 			// The worker dir may double as the assets dir: never upload the moved file as an asset.
 			const ignore = path.join(dir, '.assetsignore');

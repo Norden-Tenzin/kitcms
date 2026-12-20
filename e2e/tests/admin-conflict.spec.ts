@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { hydrated, idFromUrl, uid } from './helpers';
 
+// Without live editing (the binding is missing or the room can't be reached), the save check protects both.
 test('two people editing the same page: the second save is refused, then can overwrite', async ({ page, context }) => {
+	await context.route('**/api/admin/live', (route) => route.fulfill({ status: 404, json: {} }));
 	const title = uid('E2E conflict');
 	await page.goto('/admin/collections/pages/create');
 	await hydrated(page);

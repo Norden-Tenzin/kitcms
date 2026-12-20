@@ -46,6 +46,7 @@
 		redo(): Chain;
 	}
 	interface EditorLike {
+		commands: { setContent(content: unknown, options?: { emitUpdate?: boolean }): boolean };
 		getJSON(): unknown;
 		isEmpty: boolean;
 		isActive(name: string, attrs?: object): boolean;
@@ -59,6 +60,8 @@
 
 	let host: HTMLDivElement | undefined = $state();
 	let editor: EditorLike | undefined = $state();
+	/** The editor's content as JSON. Anything else in `value` came from someone else (live editing). */
+	let known = '';
 	let tick = $state(0); // bumped on every transaction so toolbar state re-derives
 
 	const active = (name: string, attrs?: object) => {
@@ -117,6 +120,7 @@
 				import('@tiptap/extension-link'),
 			]);
 			if (dead || !host) return;
+			known = serialized;
 			const instance = new Editor({
 				element: host,
 				editable: !readOnly,
@@ -140,7 +144,9 @@
 					},
 				},
 				onUpdate: ({ editor: e }) => {
-					value = e.isEmpty ? null : (e.getJSON() as unknown);
+					const content = e.isEmpty ? null : (e.getJSON() as unknown);
+					known = content ? JSON.stringify(content) : '';
+					value = content;
 				},
 				onTransaction: () => {
 					tick++;
@@ -158,6 +164,11 @@
 
 	$effect(() => {
 		editor?.setEditable(!readOnly);
+	});
+	$effect(() => {
+		if (!editor || serialized === known) return;
+		known = serialized;
+		editor.commands.setContent(serialized ? JSON.parse(serialized) : '', { emitUpdate: false });
 	});
 </script>
 

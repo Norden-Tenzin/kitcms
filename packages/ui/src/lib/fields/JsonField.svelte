@@ -18,6 +18,15 @@
 	// Seeded once at creation (runs during SSR); the edit view re-creates fields per document.
 	let text = $state(untrack(() => format(value)));
 	let invalid = $state(false);
+	// Someone else's change (live editing): show it. Your own typing is left as you wrote it.
+	let known = untrack(() => format(value));
+	$effect(() => {
+		const now = format(value);
+		if (now === known) return;
+		known = now;
+		text = now;
+		invalid = false;
+	});
 
 	const describedBy = $derived(
 		[
@@ -32,11 +41,13 @@
 	function oninput() {
 		if (text.trim() === '') {
 			value = null;
+			known = '';
 			invalid = false;
 			return;
 		}
 		try {
 			value = JSON.parse(text) as unknown;
+			known = format(value);
 			invalid = false;
 		} catch {
 			invalid = true;

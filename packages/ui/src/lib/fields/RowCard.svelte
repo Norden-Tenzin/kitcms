@@ -2,7 +2,9 @@
 	// One collapsible, reorderable row of an array/blocks field. The body stays in the DOM when
 	// collapsed (`hidden`), so every input is still submitted.
 	import type { Snippet } from 'svelte';
+	import type { LiveSeat } from '@kitcms/core/client';
 	import Icon from '../Icon.svelte';
+	import Avatars from '../live/Avatars.svelte';
 
 	let {
 		index,
@@ -24,6 +26,7 @@
 		ondragend,
 		ondragover,
 		ondrop,
+		people = [],
 		actions,
 		children,
 	}: {
@@ -46,12 +49,16 @@
 		ondragend: () => void;
 		ondragover: (e: DragEvent) => void;
 		ondrop: (e: DragEvent) => void;
+		/** Others who are in a field of this row: it can't be moved or removed until they leave. */
+		people?: LiveSeat[];
 		/** Extra header buttons (e.g. "insert block after"). */
 		actions?: Snippet;
 		children: Snippet;
 	} = $props();
 
 	const n = $derived(index + 1);
+	const held = $derived(people.length > 0);
+	const heldTitle = $derived(held ? `${people.map((p) => p.name).join(', ')} is in this one` : undefined);
 </script>
 
 <div
@@ -59,6 +66,7 @@
 	class:kc-row-card--dragging={dragging}
 	class:kc-row-card--drop={dropTarget}
 	class:kc-row-card--error={hasError}
+	style:border-color={people[0]?.color}
 	data-row-id={rowId}
 	role="group"
 	aria-label="{title} {n} of {count}"
@@ -70,7 +78,9 @@
 			<button
 				type="button"
 				class="kc-btn kc-btn--ghost kc-btn--icon kc-row-card__handle"
-				draggable="true"
+				draggable={!held}
+				disabled={held}
+				title={heldTitle}
 				aria-label="Drag to reorder row {n}"
 				{ondragstart}
 				{ondragend}><Icon name="grip" /></button
@@ -90,6 +100,11 @@
 			{#if hasError}<span class="kc-row-card__err" role="img" aria-label="This row has errors"
 					>!</span
 				>{/if}
+			{#if held}
+				<span class="kc-row-card__people" data-testid="row-people">
+					<Avatars {people} size={20} />{people.length === 1 ? people[0]!.name : ''}
+				</span>
+			{/if}
 			<span class="kc-row-card__chevron" class:kc-row-card__chevron--collapsed={collapsed}
 				><Icon name="chevron-down" /></span
 			>
@@ -101,16 +116,16 @@
 					type="button"
 					class="kc-btn kc-btn--ghost kc-btn--icon"
 					aria-label="Move row {n} up"
-					disabled={index === 0}
-					title="Move up"
+					disabled={held || index === 0}
+					title={heldTitle ?? 'Move up'}
 					onclick={() => onmove(-1)}><Icon name="arrow-up" /></button
 				>
 				<button
 					type="button"
 					class="kc-btn kc-btn--ghost kc-btn--icon"
 					aria-label="Move row {n} down"
-					disabled={index === count - 1}
-					title="Move down"
+					disabled={held || index === count - 1}
+					title={heldTitle ?? 'Move down'}
 					onclick={() => onmove(1)}><Icon name="arrow-down" /></button
 				>
 				{#if canDuplicate}
@@ -125,6 +140,8 @@
 					type="button"
 					class="kc-btn kc-btn--ghost kc-btn--danger"
 					aria-label="Remove row {n}"
+					disabled={held}
+					title={heldTitle}
 					onclick={onremove}><Icon name="trash" />Remove</button
 				>
 			</span>
@@ -202,6 +219,17 @@
 		color: var(--kc-surface);
 		font-size: 0.75rem;
 		font-weight: 700;
+	}
+	.kc-row-card__people {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		margin-left: auto;
+		font-size: 0.8125rem;
+		font-weight: 500;
+	}
+	.kc-row-card__people + .kc-row-card__chevron {
+		margin-left: 0;
 	}
 	.kc-row-card__chevron {
 		margin-left: auto;

@@ -26,6 +26,9 @@
 	// Outgoing email (`email` in kitcms.config.ts): invites and password resets. Sent through Cloudflare
 	// Email Sending, enabled for mail.kitcms.dev. Only that sender may be used. `vite dev` logs instead.
 	"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@mail.kitcms.dev"] }],
+	// Live editing: who is online, and one person per field.
+	"durable_objects": { "bindings": [{ "name": "KITCMS_LIVE", "class_name": "KitcmsLive" }] },
+	"migrations": [{ "tag": "kitcms-live-v1", "new_sqlite_classes": ["KitcmsLive"] }],
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",

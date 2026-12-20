@@ -52,7 +52,7 @@ describe('config defaults', () => {
 		expect(c.admin.title).toBe('kitcms');
 		expect(c.media).toEqual({});
 		const users = c.collectionsBySlug.users!;
-		expect(users.fields.map((x) => x.name)).toEqual(['email', 'name', 'role', 'emailVerified', 'image']);
+		expect(users.fields.map((x) => x.name)).toEqual(['email', 'name', 'role', 'emailVerified', 'image', 'editorColor']);
 		expect(users.admin.useAsTitle).toBe('email');
 	});
 	it('merges bindings and strips media slashes', () => {
@@ -355,7 +355,7 @@ describe('upload collections', () => {
 describe('auth collections', () => {
 	it('prepends built-ins', () => {
 		const u = sanitize(collection({ slug: 'staff', auth: true, fields: { bio: f.text() } })).collectionsBySlug.staff!;
-		expect(u.fields.map((x) => x.name)).toEqual(['email', 'name', 'role', 'emailVerified', 'image', 'bio']);
+		expect(u.fields.map((x) => x.name)).toEqual(['email', 'name', 'role', 'emailVerified', 'image', 'editorColor', 'bio']);
 		expect(u.fields[0]).toMatchObject({ type: 'email', required: true, unique: true });
 		expect(u.fields[2]).toMatchObject({ type: 'select', required: true, defaultValue: 'editor', options: [{ value: 'admin' }, { value: 'editor' }] });
 		expect(u.fields[3]).toMatchObject({ type: 'checkbox', admin: { hidden: true } });

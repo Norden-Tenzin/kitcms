@@ -24,6 +24,7 @@ import type { DbAdapter } from '../db/adapter';
 import { dev } from '$app/env';
 import { parseBaseOrigin, useSecureCookies } from '../auth/cookies';
 import { readBookmarkCookie, serializeBookmarkCookie, sessionStartFor } from '../db/session';
+import { kickLive } from '../live/server';
 import { dbFor, isReadOnly, storageFor } from '../runtime';
 import type { StorageAdapter } from '../storage/adapter';
 import { needsSession, stripBase } from './paths';
@@ -113,7 +114,10 @@ export function kitcms(options: KitcmsOptions): { handle: Handle; config: Saniti
 			const readOnly = isReadOnly(env);
 
 			const cmsFor = (user: KitcmsUser | null, source: 'local' | 'admin' | 'rest' = 'local') =>
-				createLocalApi({ config, db, storage, user, source, event, waitUntil, readOnly });
+				createLocalApi({
+					config, db, storage, user, source, event, waitUntil, readOnly,
+					onUserAccessChange: (id) => kickLive(env, id),
+				});
 
 			event.locals.user = null;
 			event.locals.session = null;

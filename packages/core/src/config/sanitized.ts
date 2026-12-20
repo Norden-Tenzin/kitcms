@@ -284,6 +284,8 @@ export const SYSTEM_FIELDS = ['id', 'createdAt', 'updatedAt'] as const;
 export const ORDER_FIELD = '_order';
 /** System column of collections/globals with drafts (§13.4). */
 export const STATUS_FIELD = '_status';
+/** The auth collection's colour in live editing (cursors, name tags). Not `color`, which sites may use themselves. */
+export const AUTH_COLOR = 'editorColor';
 /** Table-name prefix of globals (§13.1). */
 export const GLOBAL_TABLE_PREFIX = '_global_';
 /** Suffix of version tables (§13.4): `pages_versions`, `_global_site_versions`. */

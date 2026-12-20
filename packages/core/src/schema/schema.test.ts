@@ -118,7 +118,7 @@ describe('toTableSpecs', () => {
 		const s = t.staff!;
 		expect(cols(s).slice(0, 3)).toEqual(['id', 'createdAt', 'updatedAt']);
 		expect([...cols(s)].sort()).toEqual(
-			['id', 'createdAt', 'updatedAt', 'email', 'name', 'role', 'emailVerified', 'image', 'phone'].sort(),
+			['id', 'createdAt', 'updatedAt', 'email', 'name', 'role', 'emailVerified', 'image', 'editorColor', 'phone'].sort(),
 		);
 		expect(col(s, 'role').kind).toBe('text');
 		expect(col(s, 'emailVerified')).toEqual({ name: 'emailVerified', kind: 'boolean', notNull: true, default: false });

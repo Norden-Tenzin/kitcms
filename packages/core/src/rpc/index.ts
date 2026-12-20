@@ -25,6 +25,7 @@
 //   (custom error properties don't survive RPC); `@kitcms/client` turns them back into typed errors.
 
 import { WorkerEntrypoint } from 'cloudflare:workers';
+import { kickLive } from '../live/server';
 import { createLocalApi } from '../api/local';
 import type { Cms } from '../api/types';
 import type { Config } from '../config/collection';
@@ -196,6 +197,7 @@ function rpcCms(
 		source: 'rpc',
 		waitUntil: (p) => ctx.waitUntil(p),
 		readOnly: isReadOnly(env),
+		onUserAccessChange: (id) => kickLive(env, id),
 	});
 }
 

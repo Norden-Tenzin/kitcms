@@ -218,7 +218,15 @@ describe('signIn / signOut / resolveSession', () => {
 		expect(resolved?.user).toEqual(user);
 		expect(Object.keys(resolved!.session).sort()).toEqual(['expiresAt', 'id']);
 
+		// Signing out also closes their live editing connections.
+		const kicked: string[] = [];
+		Object.defineProperty(globalThis, Symbol.for('kitcms.live.dev'), {
+			configurable: true,
+			value: { idFromName: (n: string) => n, get: () => ({ kick: async (id: string) => void kicked.push(id) }) },
+		});
 		await signOut(k, authed.headers);
+		expect(kicked).toHaveLength(1);
+		Reflect.deleteProperty(globalThis, Symbol.for('kitcms.live.dev'));
 		expect(await resolveSession(authed.event as never, k)).toBeNull();
 		void event;
 	});

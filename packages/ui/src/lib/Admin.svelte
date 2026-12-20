@@ -17,6 +17,10 @@
 	import Edit from './views/Edit.svelte';
 	import Versions from './views/Versions.svelte';
 	import Panel from './views/Panel.svelte';
+	import Avatars from './live/Avatars.svelte';
+	import ColorPicker from './live/ColorPicker.svelte';
+	import Online from './live/Online.svelte';
+	import { Live, livePath, peopleAt, setLive } from './live/live.svelte';
 
 	let {
 		data,
@@ -41,6 +45,20 @@
 			data.route.view === 'reset-password'
 			? null
 			: (data as Signed),
+	);
+
+	// Who else has the admin open. Connects after the page loaded, and stays connected across pages.
+	const live = setLive(new Live());
+	const liveOn = $derived(signed?.live === true);
+	$effect(() => {
+		if (signed) live.go(livePath(data.route));
+	});
+	$effect(() => (liveOn ? live.start() : undefined));
+	const sectionNames = $derived(
+		Object.fromEntries([
+			...(signed?.nav ?? []).map((n) => [n.slug, n.label]),
+			...(signed?.globals ?? []).map((n) => [`_global_${n.slug}`, n.label]),
+		]) as Record<string, string>,
 	);
 
 	/** Phones: the sidebar is a drawer over the page. */
@@ -149,6 +167,8 @@
 		label: string;
 		href: string;
 		current: boolean;
+		/** The collection or global it opens, to show who is there. */
+		section?: string;
 	}
 	interface MenuSection {
 		key: string;
@@ -182,12 +202,14 @@
 								label: item.label,
 								href: globalHref(item.slug),
 								current: item.slug === activeGlobal,
+								section: `_global_${item.slug}`,
 							}
 						: {
 								key: item.slug,
 								label: item.label,
 								href: collectionHref(item.slug),
 								current: item.slug === activeSlug,
+								section: item.slug,
 							},
 				),
 			});
@@ -201,6 +223,7 @@
 					label: item.label,
 					href: globalHref(item.slug),
 					current: item.slug === activeGlobal,
+					section: `_global_${item.slug}`,
 				})),
 			});
 		}
@@ -353,7 +376,8 @@
 							<a
 								href={link.href}
 								aria-current={link.current ? 'page' : undefined}
-								onclick={() => closeNav()}>{link.label}</a
+								onclick={() => closeNav()}
+								>{link.label}{#if link.section}<Avatars people={peopleAt(live, (at) => at.section === link.section)} size={18} />{/if}</a
 							>
 						{/each}
 					{:else}
@@ -387,6 +411,7 @@
 						ontoggle={accountToggled}
 					>
 						<p class="account-label">Signed in as <strong>{signed.user.email}</strong></p>
+						<ColorPicker {live} />
 						<form method="POST" action="?/logout" use:enhance>
 							<button class="kc-btn kc-btn--ghost account-item" role="menuitem"
 								><Icon name="log-out" />Log out</button
@@ -418,6 +443,7 @@
 						{#if data.branding.logo}<img class="logo" src={data.branding.logo} alt="" />{/if}
 						<span>{data.title}</span>
 					</a>
+					<Online {live} sections={sectionNames} />
 				</header>
 				<main class="content">
 					{#if data.readOnly}
@@ -517,6 +543,10 @@
 		padding: 0.25rem 0.75rem 1rem;
 	}
 	.nav a {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
 		padding: 0.4rem 0.6rem;
 		border-radius: var(--kc-radius);
 		color: var(--kc-text);

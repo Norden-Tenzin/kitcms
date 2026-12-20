@@ -77,6 +77,8 @@ interface SignedIn extends Base {
 	panels: AdminPanelNavItem[];
 	/** `admin.groupOrder`: these sidebar groups first, in this order; the others alphabetically. */
 	groupOrder?: string[];
+	/** Live editing is set up (the `KITCMS_LIVE` binding). */
+	live?: boolean;
 }
 
 export interface AdminPanelNavItem {

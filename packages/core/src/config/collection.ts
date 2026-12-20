@@ -68,6 +68,8 @@ export interface AuthFields {
 	role: string;
 	emailVerified: boolean;
 	image?: string | null;
+	/** Their colour in live editing (`#1a7f5a`). Given on first use, changed in the account menu. */
+	editorColor?: string | null;
 }
 
 export interface UploadOptions {

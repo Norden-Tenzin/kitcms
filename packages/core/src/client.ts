@@ -15,5 +15,6 @@ export type {
 	Labels,
 	Mode,
 } from './config/sanitized';
+export * from './live/protocol';
 export type { FieldError } from './errors';
 export type { PanelBlock, PanelContent, PanelListStatus, PanelTone } from './config/plugin';
