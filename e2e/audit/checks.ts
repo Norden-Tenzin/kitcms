@@ -110,8 +110,13 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 			if (hiddenForScreenReadersOnly(current)) return true;
 		return false;
 	};
+	// Moved out of the page on purpose (a spam trap at left: -10000px): nobody sees or taps it.
+	const offScreen = (element: Element): boolean => {
+		const box = element.getBoundingClientRect();
+		return box.right + window.scrollX <= 0 || box.bottom + window.scrollY <= 0;
+	};
 	const elements = [...document.querySelectorAll('body *')].filter(
-		(element) => isShown(element) && !insideScreenReaderOnly(element),
+		(element) => isShown(element) && !insideScreenReaderOnly(element) && !offScreen(element),
 	);
 
 	for (const element of elements) {
@@ -159,7 +164,14 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 			parent !== document.documentElement
 		) {
 			const parentBox = parent.getBoundingClientRect();
-			const beyond = Math.max(box.right - parentBox.right, parentBox.left - box.left);
+			// A negative margin pulls an element outward on purpose (an icon lined up with the text above, a
+			// scroller that runs to the screen's edge): only what goes past it counts.
+			const pulledLeft = Math.max(0, -Number.parseFloat(style.marginLeft) || 0);
+			const pulledRight = Math.max(0, -Number.parseFloat(style.marginRight) || 0);
+			const beyond = Math.max(
+				box.right - parentBox.right - pulledRight,
+				parentBox.left - box.left - pulledLeft,
+			);
 			if (beyond > tolerance + 1 && box.width > 8) {
 				issues.push({
 					kind: 'escape',
@@ -191,13 +203,25 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 			const interactive = element.matches(
 				'a[href], button, select, summary, input:not([type="hidden"]), textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="checkbox"], [role="switch"]',
 			);
+			// A link in a sentence is exempt (WCAG 2.5.8): it sits in a paragraph, or among words of its own line.
 			const insideText =
 				element.matches('a') &&
-				Boolean(element.closest('p, li > p, .kc-richtext, [contenteditable]'));
-			const checkable = element.matches('input[type="checkbox"], input[type="radio"]');
+				(Boolean(element.closest('p, li > p, .kc-richtext, [contenteditable]')) ||
+					[...(element.parentElement?.childNodes ?? [])].some(
+						(node) =>
+							node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim().length > 1,
+					));
+			// A "stretched" link: its ::after overlay covers the whole card, which is the real tap area.
+			const after = getComputedStyle(element, '::after');
+			const stretched =
+				element.matches('a') && after.content !== 'none' && after.position === 'absolute';
+			const checkable = element.matches(
+				'input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [role="switch"]',
+			);
 			if (
 				interactive &&
 				!insideText &&
+				!stretched &&
 				!ignored(element, 'tap-target') &&
 				!checkable &&
 				(box.height < 44 - tolerance || box.width < 44 - tolerance)

@@ -28,7 +28,8 @@ export interface Credentials {
 }
 
 const settle = async (page: Page) => {
-	await page.waitForLoadState('networkidle').catch(() => {});
+	// Capped: a page that keeps a connection open (a captcha widget, live updates) never goes idle.
+	await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
 	await page.waitForTimeout(150);
 };
 
