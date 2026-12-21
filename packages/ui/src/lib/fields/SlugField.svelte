@@ -82,4 +82,9 @@
 		font-size: 0.8125rem;
 		color: var(--kc-muted);
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.kc-slug__generate {
+			min-height: 2.75rem;
+		}
+	}
 </style>

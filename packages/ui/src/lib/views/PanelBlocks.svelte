@@ -190,4 +190,11 @@
 	.link {
 		min-height: 2.75rem;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.item-link {
+			display: inline-flex;
+			align-items: center;
+			min-height: 2.75rem;
+		}
+	}
 </style>

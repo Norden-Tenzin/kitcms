@@ -67,4 +67,11 @@
 		width: auto;
 		justify-self: start;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.forgot {
+			display: inline-flex;
+			align-items: center;
+			min-height: 2.75rem;
+		}
+	}
 </style>

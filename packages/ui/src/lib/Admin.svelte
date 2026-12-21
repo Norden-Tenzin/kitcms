@@ -725,4 +725,12 @@
 			padding: 1rem 0.75rem;
 		}
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.brand,
+		.account,
+		.nav a,
+		.sidebar-search .kc-input {
+			min-height: 2.75rem;
+		}
+	}
 </style>

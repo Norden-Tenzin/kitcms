@@ -136,52 +136,54 @@
 				<button type="button" class="kc-btn kc-btn--ghost" aria-label="Close" onclick={() => (open = false)}>&times;</button>
 			</header>
 
-			<input
-				class="kc-input"
-				type="search"
-				placeholder="Search files"
-				aria-label="Search files"
-				bind:value={q}
-			/>
+			<div class="kc-mp__scroll">
+				<input
+					class="kc-input"
+					type="search"
+					placeholder="Search files"
+					aria-label="Search files"
+					bind:value={q}
+				/>
 
-			<FileUpload collection={{ slug: collection, upload: rules }} showCurrent={false} onuploaded={uploaded} />
+				<FileUpload collection={{ slug: collection, upload: rules }} showCurrent={false} onuploaded={uploaded} />
 
-			{#if error}<p class="kc-mp__error" role="alert">{error}</p>{/if}
+				{#if error}<p class="kc-mp__error" role="alert">{error}</p>{/if}
 
-			<ul class="kc-mp__grid" aria-label="Files" aria-busy={loading}>
-				{#each docs as doc (doc.id)}
-					{@const already = multiple && selectedIds.includes(doc.id)}
-					{@const picked = isChosen(doc.id)}
-					<li>
-						<button
-							type="button"
-							class="kc-card kc-mp__tile"
-							class:kc-mp__tile--picked={picked}
-							aria-pressed={picked || already}
-							disabled={already || (multiple && !picked && chosen.length >= room)}
-							onclick={() => toggle(doc)}
-						>
-							<span class="kc-mp__thumb">
-								{#if isImageMime(doc.mimeType) && doc.url}
-									<img src={thumbUrl(doc.url, 240)} alt="" loading="lazy" />
-								{:else}
-									<span class="kc-mp__file" aria-hidden="true">{fileLabel(doc.mimeType, doc.filename)}</span>
-								{/if}
-							</span>
-							<span class="kc-mp__name">{doc.filename ?? doc.title}</span>
-							<span class="kc-mp__meta">{already ? 'Added' : metaLine(doc)}</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
-			{#if !loading && docs.length === 0 && !error}
-				<p class="kc-muted">{q ? 'No files match your search.' : 'No files yet. Upload one above.'}</p>
-			{/if}
-			{#if hasNext}
-				<button type="button" class="kc-btn kc-mp__more" disabled={loading} onclick={() => load(false)}>
-					{loading ? 'Loading...' : 'Load more'}
-				</button>
-			{/if}
+				<ul class="kc-mp__grid" aria-label="Files" aria-busy={loading}>
+					{#each docs as doc (doc.id)}
+						{@const already = multiple && selectedIds.includes(doc.id)}
+						{@const picked = isChosen(doc.id)}
+						<li>
+							<button
+								type="button"
+								class="kc-card kc-mp__tile"
+								class:kc-mp__tile--picked={picked}
+								aria-pressed={picked || already}
+								disabled={already || (multiple && !picked && chosen.length >= room)}
+								onclick={() => toggle(doc)}
+							>
+								<span class="kc-mp__thumb">
+									{#if isImageMime(doc.mimeType) && doc.url}
+										<img src={thumbUrl(doc.url, 240)} alt="" loading="lazy" />
+									{:else}
+										<span class="kc-mp__file" aria-hidden="true">{fileLabel(doc.mimeType, doc.filename)}</span>
+									{/if}
+								</span>
+								<span class="kc-mp__name">{doc.filename ?? doc.title}</span>
+								<span class="kc-mp__meta">{already ? 'Added' : metaLine(doc)}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+				{#if !loading && docs.length === 0 && !error}
+					<p class="kc-muted">{q ? 'No files match your search.' : 'No files yet. Upload one above.'}</p>
+				{/if}
+				{#if hasNext}
+					<button type="button" class="kc-btn kc-mp__more" disabled={loading} onclick={() => load(false)}>
+						{loading ? 'Loading...' : 'Load more'}
+					</button>
+				{/if}
+			</div>
 
 			<footer class="kc-mp__foot">
 				<span class="kc-muted" aria-live="polite">
@@ -209,12 +211,29 @@
 	.kc-mp::backdrop {
 		background: rgb(0 0 0 / 0.5);
 	}
+	/* Header and footer stay put; only the middle (search, upload, files) scrolls, so the files never run
+	   under the footer and Confirm/Cancel stay in reach. */
 	.kc-mp__body {
-		display: grid;
+		display: flex;
+		flex-direction: column;
 		gap: 0.75rem;
+		box-sizing: border-box;
+		max-height: calc(90vh - 2px);
 		padding: 1rem;
 	}
-	/* Small screens: a full-screen sheet; the footer (Confirm/Cancel) stays in reach. */
+	.kc-mp__scroll {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
+		gap: 0.75rem;
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		/* Room for a picked tile's outline. */
+		padding: 2px;
+		margin: -2px;
+	}
+	/* Small screens: a full-screen sheet. */
 	@media (max-width: 640px) {
 		.kc-mp[open] {
 			width: 100vw;
@@ -226,21 +245,16 @@
 			border-radius: 0;
 		}
 		.kc-mp__body {
-			min-height: 100%;
-			align-content: start;
-			grid-auto-rows: auto;
+			height: 100dvh;
+			max-height: 100dvh;
 			padding: 0.75rem;
 		}
 		.kc-mp__grid {
 			grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
 		}
 		.kc-mp__foot {
-			position: sticky;
-			bottom: 0;
-			align-self: end;
 			margin: 0 -0.75rem -0.75rem;
 			padding: 0.75rem;
-			background: var(--kc-surface);
 			border-top: 1px solid var(--kc-border);
 		}
 	}

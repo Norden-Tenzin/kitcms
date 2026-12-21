@@ -106,6 +106,11 @@
 		cursor: pointer;
 		font-weight: 600;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.kc-collapsible summary {
+			padding-block: 0.75rem;
+		}
+	}
 	.kc-collapsible__body,
 	[role='tabpanel'] {
 		display: grid;

@@ -100,8 +100,18 @@
 	.crumbs {
 		display: flex;
 		gap: 0.4rem;
+		min-width: 0;
 		color: var(--kc-muted);
 		margin-bottom: 0.25rem;
+	}
+	.crumbs > :global(*) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	h1 {
+		overflow-wrap: anywhere;
 	}
 	.crumbs a {
 		color: inherit;
@@ -140,5 +150,52 @@
 		overflow: hidden;
 		clip: rect(0 0 0 0);
 		white-space: nowrap;
+	}
+	td {
+		overflow-wrap: anywhere;
+	}
+	/* Phones: one card per version (saved, status, title, then the restore buttons), no sideways scrolling. */
+	@media (max-width: 640px) {
+		table,
+		tbody,
+		tr,
+		td {
+			display: block;
+		}
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		tr {
+			padding: 0.5rem 0;
+			border-bottom: 1px solid var(--kc-border);
+		}
+		tr:last-child {
+			border-bottom: 0;
+		}
+		td {
+			padding: 0.25rem 0.75rem;
+			border-bottom: 0;
+		}
+		td:empty {
+			display: none;
+		}
+	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.pager a {
+			display: inline-flex;
+			align-items: center;
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+		}
+		.crumbs a {
+			display: inline-block;
+			min-width: 2.75rem;
+			padding-block: 0.75rem;
+			margin-block: -0.75rem;
+		}
 	}
 </style>

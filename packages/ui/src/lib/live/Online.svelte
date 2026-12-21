@@ -130,4 +130,9 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.online {
+			min-height: 2.75rem;
+		}
+	}
 </style>

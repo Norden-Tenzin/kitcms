@@ -636,8 +636,16 @@
 	.crumbs {
 		display: flex;
 		gap: 0.4rem;
+		min-width: 0;
 		color: var(--kc-muted);
 		margin-bottom: 0.25rem;
+	}
+	/* The current page's name: one line, cut with an ellipsis, so a long title can't widen the page. */
+	.crumbs > span:last-child {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.crumbs a {
 		color: inherit;
@@ -663,6 +671,11 @@
 		align-items: center;
 		gap: 0.75rem;
 		flex-wrap: wrap;
+	}
+	/* A long word or a pasted link breaks instead of widening the page (a phone would zoom out to fit it). */
+	.title-row h1 {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.edit.with-preview {
 		display: grid;
@@ -778,11 +791,33 @@
 		.preview-col {
 			margin-top: 0.75rem;
 		}
+	}
+	/* Below 1000px the menu and the side card would leave the form narrower than on a phone (236px at 820px):
+	   the side card goes under the form instead. */
+	@media (max-width: 1000px) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.side {
 			position: static;
+		}
+		.layout:not(.stacked) .side {
+			overflow-y: visible;
+		}
+	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.versions-link {
+			display: inline-flex;
+			align-items: center;
+			min-height: 2.75rem;
+		}
+	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.crumbs a {
+			display: inline-block;
+			min-width: 2.75rem;
+			padding-block: 0.75rem;
+			margin-block: -0.75rem;
 		}
 	}
 </style>

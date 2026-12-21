@@ -560,4 +560,18 @@
 		opacity: 0.5;
 		cursor: not-allowed;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		td > a,
+		th a {
+			display: inline-flex;
+			align-items: center;
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+		}
+		.handle {
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+			touch-action: none;
+		}
+	}
 </style>

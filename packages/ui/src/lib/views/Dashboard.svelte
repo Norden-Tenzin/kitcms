@@ -71,4 +71,12 @@
 		font-size: 1.25rem;
 		font-weight: 600;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		h2 a {
+			display: inline-flex;
+			align-items: center;
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+		}
+	}
 </style>

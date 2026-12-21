@@ -200,6 +200,9 @@ body:has(.kitcms-admin) {
 	.kitcms-admin .kc-input {
 		font-size: 1rem;
 	}
+	.kitcms-admin .kc-btn {
+		min-width: 2.75rem;
+	}
 	.kitcms-admin input[type='checkbox'],
 	.kitcms-admin input[type='radio'] {
 		width: 1.25rem;

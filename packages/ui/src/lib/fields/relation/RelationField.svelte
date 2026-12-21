@@ -267,4 +267,9 @@
 		flex: 1;
 		min-width: 0;
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.kc-rel__handle {
+			min-width: 2.75rem;
+		}
+	}
 </style>

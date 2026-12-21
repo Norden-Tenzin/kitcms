@@ -318,4 +318,13 @@
 	.kc-rt__static {
 		color: var(--kc-text);
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.kc-rt__btn {
+			min-width: 2.75rem;
+			height: 2.75rem;
+		}
+		.kc-rt__content {
+			font-size: 1rem;
+		}
+	}
 </style>

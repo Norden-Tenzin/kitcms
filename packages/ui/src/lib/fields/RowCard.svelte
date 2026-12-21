@@ -201,6 +201,10 @@
 	}
 	.kc-row-card__title {
 		font-weight: 600;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.kc-row-card__sub {
 		overflow: hidden;
@@ -232,6 +236,7 @@
 		margin-left: 0;
 	}
 	.kc-row-card__chevron {
+		flex: none;
 		margin-left: auto;
 		color: var(--kc-muted);
 		transition: transform 120ms ease;

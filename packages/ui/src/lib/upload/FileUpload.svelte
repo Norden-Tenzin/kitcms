@@ -166,12 +166,15 @@
 <style>
 	.kc-upload {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.75rem;
 	}
 	.kc-upload__current {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.75rem;
 		align-items: center;
+		min-width: 0;
 	}
 	.kc-upload__preview {
 		max-width: 8rem;

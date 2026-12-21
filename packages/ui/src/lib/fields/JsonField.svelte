@@ -82,4 +82,9 @@
 		font-size: 0.8125rem;
 		color: var(--kc-danger);
 	}
+	@media (max-width: 800px), (pointer: coarse) {
+		.kc-json {
+			font-size: 1rem;
+		}
+	}
 </style>
