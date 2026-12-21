@@ -692,6 +692,9 @@
 	}
 	.main {
 		display: grid;
+		/* One explicit track: an implicit one grows to its widest child (a long row of tabs), and the form
+		   then slides under the sidebar card instead of the tabs scrolling. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1rem;
 	}
 	.side .kc-card {
