@@ -8,6 +8,7 @@ const registry = { WRANGLER_REGISTRY_PATH: path.join(STATE, 'registry'), CLOUDFL
 
 export default defineConfig({
 	testDir: './tests',
+	testIgnore: process.env.E2E_AUDIT === '1' ? [] : [/layout-audit\.spec\.ts/],
 	outputDir: './test-results',
 	// One shared database: tests run in file order, one at a time.
 	fullyParallel: false,
@@ -41,6 +42,8 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'], storageState: AUTH_FILE },
 		},
 		{ name: 'rpc', testMatch: /rpc\.spec\.ts/, dependencies: ['admin'], use: { ...devices['Desktop Chrome'] } },
+		// Opt-in (E2E_AUDIT=1): the layout audit, report-only (tests/layout-audit.spec.ts, ../audit).
+		...(process.env.E2E_AUDIT === '1' ? [{ name: 'audit', testMatch: /layout-audit\.spec\.ts/, dependencies: ['auth'], fullyParallel: true }] : []),
 	],
 	webServer: [
 		{
