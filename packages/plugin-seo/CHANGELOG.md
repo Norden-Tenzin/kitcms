@@ -1,5 +1,11 @@
 # @kitcms/plugin-seo
 
+## 0.2.1
+
+### Patch Changes
+
+- @kitcms/core@0.2.1
+
 ## 0.2.0
 
 ### Patch Changes
