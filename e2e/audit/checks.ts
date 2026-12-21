@@ -54,6 +54,24 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 	};
 	const outOfFlow = (element: Element): boolean =>
 		['absolute', 'fixed'].includes(getComputedStyle(element).position);
+	// A sticky element (a header that stays at the top) covers its siblings on purpose as the page scrolls.
+	const sticky = (element: Element): boolean => getComputedStyle(element).position === 'sticky';
+	// Marked by the app as intended, for every check or a comma-separated list of kinds.
+	const ignored = (element: Element, kind: LayoutIssue['kind']): boolean => {
+		const marked = element.closest('[data-audit-ignore]');
+		if (!marked) return false;
+		const kinds = marked.getAttribute('data-audit-ignore') ?? '';
+		return (
+			kinds === '' ||
+			kinds
+				.split(',')
+				.map((name) => name.trim())
+				.includes(kind)
+		);
+	};
+	// Content drawn scaled down (a live preview's device frame) is wider than its box by design.
+	const holdsScaledContent = (element: Element): boolean =>
+		[...element.children].some((child) => getComputedStyle(child).transform !== 'none');
 	const scrollsOrClipsX = (element: Element): boolean =>
 		getComputedStyle(element).overflowX !== 'visible';
 	const hiddenForScreenReadersOnly = (element: Element): boolean => {
@@ -86,8 +104,14 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 		});
 	}
 
+	// Skip what only screen readers get: the hidden element and everything inside it.
+	const insideScreenReaderOnly = (element: Element): boolean => {
+		for (let current: Element | null = element; current; current = current.parentElement)
+			if (hiddenForScreenReadersOnly(current)) return true;
+		return false;
+	};
 	const elements = [...document.querySelectorAll('body *')].filter(
-		(element) => isShown(element) && !hiddenForScreenReadersOnly(element),
+		(element) => isShown(element) && !insideScreenReaderOnly(element),
 	);
 
 	for (const element of elements) {
@@ -102,7 +126,10 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 			(style.display.includes('grid') || style.display.includes('flex')) &&
 			element.children.length > 1
 		) {
-			const children = [...element.children].filter((child) => isShown(child) && !outOfFlow(child));
+			const children = [...element.children].filter(
+				(child) =>
+					isShown(child) && !outOfFlow(child) && !sticky(child) && !ignored(child, 'overlap'),
+			);
 			for (let first = 0; first < children.length; first++) {
 				for (let second = first + 1; second < children.length; second++) {
 					const firstBox = children[first]!.getBoundingClientRect();
@@ -127,6 +154,7 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 			parent &&
 			!outOfFlow(element) &&
 			!scrollsOrClipsX(parent) &&
+			!ignored(element, 'escape') &&
 			parent !== document.body &&
 			parent !== document.documentElement
 		) {
@@ -145,6 +173,8 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 		if (
 			['hidden', 'clip'].includes(style.overflowX) &&
 			style.textOverflow !== 'ellipsis' &&
+			!holdsScaledContent(element) &&
+			!ignored(element, 'clipped') &&
 			!['INPUT', 'TEXTAREA', 'SELECT', 'IMG', 'VIDEO', 'CANVAS', 'IFRAME'].includes(element.tagName)
 		) {
 			const cut = element.scrollWidth - element.clientWidth;
@@ -168,6 +198,7 @@ export function findLayoutIssues(options: LayoutCheckOptions): LayoutIssue[] {
 			if (
 				interactive &&
 				!insideText &&
+				!ignored(element, 'tap-target') &&
 				!checkable &&
 				(box.height < 44 - tolerance || box.width < 44 - tolerance)
 			) {

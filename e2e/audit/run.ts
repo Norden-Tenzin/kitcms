@@ -235,6 +235,33 @@ export function writeReport(outDir: string, title: string, findings: Finding[]):
 		`${findings.length} findings in ${sorted.length} groups.`,
 		'',
 	];
+	// Small tap targets, by component (one fix each) rather than by element.
+	const tapTargets = new Map<
+		string,
+		{ views: Set<string>; widths: Set<number>; sizes: Set<string> }
+	>();
+	for (const finding of findings.filter((finding) => finding.kind === 'tap-target')) {
+		const component = finding.target.replace(/\[.*$|\s".*$/, '');
+		const entry = tapTargets.get(component) ?? {
+			views: new Set(),
+			widths: new Set(),
+			sizes: new Set(),
+		};
+		entry.views.add(finding.view);
+		entry.widths.add(finding.width);
+		entry.sizes.add(finding.detail);
+		tapTargets.set(component, entry);
+	}
+	if (tapTargets.size > 0) {
+		lines.push(`## Small tap targets by component (${tapTargets.size})`, '');
+		for (const [component, entry] of [...tapTargets].sort(
+			(first, second) => second[1].views.size - first[1].views.size,
+		))
+			lines.push(
+				`- **${component}** in ${entry.views.size} views, e.g. ${[...entry.sizes].slice(0, 3).join(', ')}`,
+			);
+		lines.push('');
+	}
 	for (const kind of [...new Set(sorted.map((group) => group.kind))]) {
 		const ofKind = sorted.filter((group) => group.kind === kind);
 		lines.push(`## ${kind} (${ofKind.length})`, '');
