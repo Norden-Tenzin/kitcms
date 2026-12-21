@@ -1,5 +1,13 @@
 # @kitcms/ui
 
+## 0.2.1
+
+### Patch Changes
+
+- b3ed137: The edit form no longer slides under the sidebar card when a row of tabs is wider than the form: the tabs scroll instead.
+- be7c5ad: The admin fits phones and tablets better. Long titles and breadcrumbs wrap or shorten instead of widening the page. Version history shows as cards on phones. The media picker's files scroll above its Cancel and Confirm buttons. On touch screens, every link, button and toolbar control is at least 44px, and the rich text and JSON fields use 16px text, so iPhones don't zoom in. Below 1000px the side card moves under the form.
+- @kitcms/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
