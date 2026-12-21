@@ -15,8 +15,8 @@
 		"types": "kitcms generate:types"
 	},
 	"dependencies": {
-		"@kitcms/core": "^0.2.0",
-		"@kitcms/ui": "^0.2.0"
+		"@kitcms/core": "^0.2.1",
+		"@kitcms/ui": "^0.2.1"
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20261116.1",

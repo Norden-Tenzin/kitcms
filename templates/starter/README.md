@@ -35,4 +35,4 @@ pnpm dev                         # http://localhost:5173/admin
 
 Your content types are in `src/kitcms.config.ts`. After changing them, run `pnpm db:generate <name>`, read the new file in `migrations/`, run `pnpm db:migrate`, and commit it. The next deploy applies it to the live database.
 
-[Documentation](https://kitcms.dev/docs) · made with kitcms 0.2.0
+[Documentation](https://kitcms.dev/docs) · made with kitcms 0.2.1
