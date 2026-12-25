@@ -3,6 +3,9 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- The site has its own dark mode. Dark Reader breaks the compiled `light-dark()` colours, which
+		     leaves the header and buttons with no background, so ask it to leave the page alone. -->
+		<meta name="darkreader-lock" />
 		<script>
 			// Runs before first paint: apply a saved light/dark choice (none = follow the system) and
 			// mark the page as scripted, so the mobile menu only collapses when it can be opened.
